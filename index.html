@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My AI Agent</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--text:#1d2129;--muted:#667085;--line:#e4e7ec;--accent:#4f46e5;--me:#eef0ff;--err:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#101114;--panel:#181a20;--text:#e8e9ed;--muted:#9aa0ad;--line:#2b2e37;--accent:#818cf8;--me:#252849;--err:#fda29b}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.6 system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;height:100dvh;display:flex}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+aside{width:240px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:8px;padding:12px}
+#chatList{flex:1;overflow:auto}
+.chat{display:flex;gap:4px;margin-bottom:4px}
+.chat button:first-child{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chat.on button:first-child{border-color:var(--accent)}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{display:flex;gap:8px;padding:10px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+#model{flex:1;min-width:140px;max-width:320px}
+#msgs{flex:1;overflow:auto;padding:16px}
+.msg{max-width:800px;margin:0 auto 14px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.user{background:var(--me)}
+.msg small{display:block;color:var(--muted);margin-bottom:2px}
+.msg pre{background:var(--bg);padding:10px;border-radius:8px;overflow:auto;margin:6px 0;white-space:pre}
+.copy{font-size:12px;padding:2px 8px;margin-top:6px}
+.note{max-width:800px;margin:0 auto 14px;color:var(--muted);text-align:center}
+.error{color:var(--err)}
+footer{display:flex;gap:8px;padding:10px 10px 6px;border-top:1px solid var(--line)}
+#picker{display:flex;gap:8px;padding:0 10px 10px;flex-wrap:wrap;justify-content:flex-end}
+#input{flex:1;resize:none;height:64px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;width:min(560px,94vw);max-height:90vh;overflow:auto}
+dialog label{display:block;margin-top:10px;font-weight:600}
+dialog input{width:100%}
+.hint{color:var(--muted);font-size:13px;font-weight:400}
+a{color:var(--accent)}
+#menu{display:none}
+@media (max-width:700px){
+  aside{position:fixed;inset:0 auto 0 0;z-index:2;transform:translateX(-100%)}
+  aside.open{transform:none}
+  #menu{display:inline-block}
+}
+</style>
+</head>
+<body>
+<aside id="side">
+  <button id="newChat" class="primary">+ New chat</button>
+  <div id="chatList"></div>
+  <button id="libraryBtn">📂 Sorted data</button>
+  <button id="backup">Download backup</button>
+  <button id="restoreBtn">Restore backup</button>
+  <input id="restore" type="file" accept=".json" hidden>
+</aside>
+<main>
+  <header>
+    <button id="menu" aria-label="Show chats">☰</button>
+    <button id="settingsBtn">⚙ API keys</button>
+    <button id="sort">✓ Sort this chat</button>
+  </header>
+  <div id="msgs" aria-live="polite"></div>
+  <footer>
+    <textarea id="input" placeholder="Type message… (Enter = send, Shift+Enter = new line)"></textarea>
+    <button id="send" class="primary">Send</button>
+  </footer>
+  <div id="picker">
+    <select id="provider" aria-label="Choose AI"></select>
+    <input id="model" list="models" aria-label="Model name" placeholder="model name">
+    <datalist id="models"></datalist>
+    <button id="load">Load models</button>
+  </div>
+</main>
+
+<dialog id="settings">
+  <h3>API keys</h3>
+  <p class="hint">Keys are saved only in this browser. Do not use this on a shared computer. Fill only the AI you want to use.</p>
+  <div id="keyFields"></div>
+  <label>Custom AI base URL <span class="hint">(any OpenAI-compatible API, ends with /v1)</span><input id="customUrl" placeholder="https://example.com/v1"></label>
+  <label>History sent to AI, max characters <span class="hint">(all history stays saved; lower this if you get "too long" or token limit errors)</span><input id="budget" type="number" min="2000" step="1000"></label>
+  <p style="text-align:right"><button id="cancel">Cancel</button> <button id="save" class="primary">Save</button></p>
+</dialog>
+
+<dialog id="library">
+  <h3>Sorted data</h3>
+  <p id="tabs"></p>
+  <div id="libBody"></div>
+  <p style="text-align:right"><button id="libDownload">Download this list</button> <button id="libClose">Close</button></p>
+</dialog>
+
+<script src="sort.js"></script>
+<script>
+const PROVIDERS = {
+  gemini:     {name:'Gemini',      type:'gemini', base:'https://generativelanguage.googleapis.com/v1beta', model:'gemini-3.8-flash', key:'https://aistudio.google.com/apikey'},
+  openrouter: {name:'OpenRouter',  type:'openai', base:'https://openrouter.ai/api/v1', model:'openrouter/free', key:'https://openrouter.ai/keys'},
+  groq:       {name:'Groq',        type:'openai', base:'https://api.groq.com/openai/v1', model:'', key:'https://console.groq.com/keys'},
+  openai:     {name:'ChatGPT',     type:'openai', base:'https://api.openai.com/v1', model:'chat-latest', key:'https://platform.openai.com/api-keys'},
+  claude:     {name:'Claude',      type:'claude', base:'https://api.anthropic.com/v1', model:'claude-sonnet-5-6', key:'https://console.anthropic.com/settings/keys'},
+  grok:       {name:'Grok',        type:'openai', base:'https://api.x.ai/v1', model:'', key:'https://console.x.ai'},
+  deepseek:   {name:'DeepSeek',    type:'openai', base:'https://api.deepseek.com', model:'', key:'https://platform.deepseek.com/api_keys'},
+  mistral:    {name:'Mistral',     type:'openai', base:'https://api.mistral.ai/v1', model:'', key:'https://console.mistral.ai/api-keys'},
+  perplexity: {name:'Perplexity',  type:'openai', base:'https://api.perplexity.ai', model:'sonar', key:'https://www.perplexity.ai/settings/api'},
+  custom:     {name:'Custom AI',   type:'openai', base:'', model:'', key:''}
+};
+const $ = id => document.getElementById(id);
+let cfg = {keys:{}, models:{}, provider:'gemini', customUrl:'', budget:100000};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('agentCfg') || '{}')); } catch {}
+const saveCfg = () => { try { localStorage.setItem('agentCfg', JSON.stringify(cfg)); } catch { alert('This browser is blocking storage. Keys will be lost on reload.'); } };
+
+/* ---------- Chat history in IndexedDB (much bigger than localStorage) ---------- */
+const KINDS = ['code', 'links', 'notes', 'tasks'];
+let db = null, chats = [], current = null, busy = false;
+const openDB = () => new Promise((ok, no) => {
+  const r = indexedDB.open('aiAgent', 2);
+  r.onupgradeneeded = () => {
+    for (const name of ['chats', ...KINDS])
+      if (!r.result.objectStoreNames.contains(name)) r.result.createObjectStore(name, {keyPath:'id'});
+  };
+  r.onblocked = () => alert('Close other tabs of this app, then reload.');
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+});
+function store(mode, fn, name = 'chats'){
+  return new Promise((ok, no) => {
+    const t = db.transaction(name, mode), req = fn(t.objectStore(name));
+    t.oncomplete = () => ok(req.result);
+    t.onerror = t.onabort = () => no(t.error);
+  });
+}
+async function persist(chat){
+  chat.updated = Date.now();
+  if (!db) return;
+  try { await store('readwrite', s => s.put(chat)); }
+  catch (e) { alert('Could not save chat: ' + e.message + '\nDownload a backup now.'); }
+}
+const newChat = () => ({id: Date.now() + '-' + Math.random().toString(36).slice(2), title:'New chat', updated: Date.now(), messages: []});
+
+/* ---------- Talking to each AI ---------- */
+// Keep the newest messages that fit inside the budget, and start with a user message.
+function context(messages){
+  const out = []; let size = 0;
+  for (let i = messages.length - 1; i >= 0; i--){
+    size += messages[i].text.length;
+    if (size > cfg.budget && out.length) break;
+    out.unshift({role: messages[i].role, text: messages[i].text});
+  }
+  while (out.length > 1 && out[0].role !== 'user') out.shift();
+  // Join neighbours with the same role (happens after a failed send).
+  return out.reduce((a, m) => {
+    const last = a[a.length - 1];
+    if (last && last.role === m.role) last.text += '\n\n' + m.text; else a.push(m);
+    return a;
+  }, []);
+}
+const baseOf = id => id === 'custom' ? cfg.customUrl.replace(/\/+$/, '') : PROVIDERS[id].base;
+function headers(id){
+  const key = cfg.keys[id] || '', type = PROVIDERS[id].type;
+  if (type === 'gemini') return {'Content-Type':'application/json', 'x-goog-api-key': key};
+  if (type === 'claude') return {'Content-Type':'application/json', 'x-api-key': key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'};
+  return key ? {'Content-Type':'application/json', Authorization:'Bearer ' + key} : {'Content-Type':'application/json'};
+}
+async function request(url, options){
+  let res;
+  try { res = await fetch(url, options); }
+  catch { throw new Error('Could not connect. Check your internet, or this AI blocks calls from a browser.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok){
+    const err = new Error((data.error && (data.error.message || data.error)) || ('Error ' + res.status));
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+async function ask(id, model, messages){
+  const type = PROVIDERS[id].type, base = baseOf(id), hist = context(messages);
+  const post = (path, body) => request(base + path, {method:'POST', headers: headers(id), body: JSON.stringify(body)});
+  let text;
+  if (type === 'gemini'){
+    const d = await post('/models/' + encodeURIComponent(model) + ':generateContent', {
+      contents: hist.map(m => ({role: m.role === 'user' ? 'user' : 'model', parts:[{text: m.text}]}))
+    });
+    text = (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+  } else if (type === 'claude'){
+    const d = await post('/messages', {model, max_tokens: 8192, messages: hist.map(m => ({role: m.role, content: m.text}))});
+    text = (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  } else {
+    const d = await post('/chat/completions', {model, messages: hist.map(m => ({role: m.role, content: m.text}))});
+    text = d.choices?.[0]?.message?.content;
+  }
+  if (!text) throw new Error('The AI sent an empty answer. Try again or choose another model.');
+  return text;
+}
+async function loadModels(){
+  const id = cfg.provider, type = PROVIDERS[id].type;
+  if (!baseOf(id)) return alert('Set the custom base URL in ⚙ API keys first.');
+  $('load').disabled = true;
+  try {
+    const query = type === 'gemini' ? '?pageSize=1000' : type === 'claude' ? '?limit=1000' : '';
+    const d = await request(baseOf(id) + '/models' + query, {headers: headers(id)});
+    const names = type === 'gemini'
+      ? d.models.filter(m => m.supportedGenerationMethods?.includes('generateContent')).map(m => m.name.replace('models/', ''))
+      : d.data.map(m => m.id);
+    $('models').replaceChildren(...names.sort().map(n => new Option(n, n)));
+    $('model').value = '';
+    $('model').focus();
+    $('model').placeholder = names.length + ' models – click to choose';
+  } catch (e) { alert(e.message); }
+  $('load').disabled = false;
+}
+
+/* ---------- Screen ---------- */
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function bubble(m){
+  const box = el('div', 'msg ' + m.role);
+  box.append(el('small', '', m.role === 'user' ? 'You' : m.by));
+  // Text between ``` marks is shown as a code block. textContent keeps it safe.
+  m.text.split('```').forEach((part, i) => {
+    if (i % 2) box.append(el('pre', '', part.replace(/^[^\n]*\n/, '')));
+    else if (part) box.append(document.createTextNode(part));
+  });
+  const copy = el('button', 'copy', 'Copy');
+  copy.onclick = () => navigator.clipboard.writeText(m.text).then(() => copy.textContent = 'Copied');
+  box.append(el('div'), copy);
+  return box;
+}
+function render(error){
+  $('chatList').replaceChildren(...[...chats].sort((a, b) => b.updated - a.updated).map(c => {
+    const row = el('div', 'chat' + (c === current ? ' on' : ''));
+    const open = el('button', '', c.title);
+    open.onclick = () => { current = c; $('side').classList.remove('open'); render(); };
+    const del = el('button', '', '✕');
+    del.setAttribute('aria-label', 'Delete chat');
+    del.disabled = busy;
+    open.title = c.title;
+    del.onclick = async () => {
+      if (!confirm('Delete "' + c.title + '"?')) return;
+      chats = chats.filter(x => x !== c);
+      if (db) for (const name of ['chats', ...KINDS]) await store('readwrite', s => s.delete(c.id), name);
+      if (current === c) current = chats[0] || addChat();
+      render();
+    };
+    row.append(open, del);
+    return row;
+  }));
+  const box = $('msgs');
+  box.replaceChildren(...current.messages.map(bubble));
+  if (!current.messages.length) box.append(el('div', 'note', 'Add an API key in ⚙, choose an AI, and start chatting. You can change AI at any time.'));
+  if (error) box.append(el('div', 'note error', error));
+  const last = current.messages[current.messages.length - 1];
+  if (busy) box.append(el('div', 'note', 'Waiting for answer…'));
+  else if (last?.role === 'user'){
+    const wrap = el('div', 'note'), retry = el('button', 'primary', 'Get answer from ' + PROVIDERS[cfg.provider].name);
+    retry.onclick = reply;
+    wrap.append(retry);
+    box.append(wrap);
+  }
+  $('send').disabled = $('sort').disabled = busy;
+  box.scrollTop = box.scrollHeight;
+}
+function addChat(){ const c = newChat(); chats.push(c); return c; }
+
+async function reply(){
+  if (busy) return;
+  const id = cfg.provider, chat = current, model = $('model').value.trim(), name = PROVIDERS[id].name;
+  if (id !== 'custom' && !cfg.keys[id]) return openSettings();
+  if (!baseOf(id)) return openSettings();
+  if (!model) return render('Type a model name, or press "Load models" and choose one.');
+  busy = true; render();
+  let error = '';
+  try {
+    const text = await ask(id, model, chat.messages);
+    chat.messages.push({role:'assistant', text, by: name + ' · ' + model});
+    await persist(chat);
+  } catch (e) {
+    error = name + ': ' + e.message;
+    if (e.status === 429 || /quota|rate.?limit|credit/i.test(e.message))
+      error += '\n\nLimit reached. Choose another AI above, then press "Get answer". Your history goes with it.';
+  }
+  busy = false;
+  render(current === chat ? error : '');
+}
+async function send(){
+  const text = $('input').value.trim();
+  if (!text || busy) return;
+  if (!current.messages.length) current.title = text.slice(0, 40);
+  current.messages.push({role:'user', text});
+  $('input').value = '';
+  await persist(current);
+  render();
+  reply();
+}
+
+/* ---------- Sort a finished chat into separate stores ---------- */
+const save = (name, chat, items) => store('readwrite', s => items.length
+  ? s.put({id: chat.id, title: chat.title, items}) : s.delete(chat.id), name);
+
+async function sortChat(){
+  const chat = current, id = cfg.provider, model = $('model').value.trim();
+  if (busy) return;
+  if (!db) return alert('Storage is blocked, so sorting cannot be saved.');
+  if (!chat.messages.length) return alert('Chat something first.');
+  busy = true; render();
+  let message;
+  try {
+    // Code and links are found without AI, so this works even if your limit is finished.
+    const code = findCode(chat.messages), links = findLinks(chat.messages);
+    await save('code', chat, code);
+    await save('links', chat, links);
+    message = 'Saved ' + code.length + ' code block(s) and ' + links.length + ' link(s).';
+    try {
+      if (!model || !baseOf(id) || (id !== 'custom' && !cfg.keys[id])) throw new Error('Choose an AI with a key and a model.');
+      const prompt = 'Summarise our chat above. Reply with only JSON: {"notes":["important point"],"tasks":["thing I still need to do"]}. Use the language of the chat. Use [] if there is nothing.';
+      const ai = parseAI(await ask(id, model, [...chat.messages, {role:'user', text: prompt}]));
+      await save('notes', chat, ai.notes);
+      await save('tasks', chat, ai.tasks);
+      message += '\nAI saved ' + ai.notes.length + ' note(s) and ' + ai.tasks.length + ' task(s).';
+    } catch (e) { message += '\nNotes and tasks were not updated: ' + e.message; }
+  } catch (e) { message = 'Could not save: ' + e.message; }
+  busy = false; render();
+  alert(message);
+}
+
+let kind = 'code';
+async function showLibrary(){
+  if (!db) return alert('Storage is blocked.');
+  const rows = await store('readonly', s => s.getAll(), kind);
+  $('tabs').replaceChildren(...KINDS.map(k => {
+    const b = el('button', k === kind ? 'primary' : '', k[0].toUpperCase() + k.slice(1));
+    b.onclick = () => { kind = k; showLibrary(); };
+    return b;
+  }));
+  $('libBody').replaceChildren(...rows.flatMap(row => [el('h4', '', row.title), ...row.items.map(item => {
+    const box = el('div', 'msg');
+    if (kind === 'code') box.append(el('small', '', item.lang), el('pre', '', item.text));
+    else if (kind === 'links'){
+      const a = el('a', '', item);
+      a.href = item; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      box.append(a);
+    } else box.textContent = item;
+    return box;
+  })]));
+  if (!rows.length) $('libBody').append(el('p', 'hint', 'Nothing here yet. Finish a chat and press "Sort this chat".'));
+  $('libDownload').onclick = () => download('ai-agent-' + kind + '.json', rows);
+  if (!$('library').open) $('library').showModal();
+}
+function download(filename, data){
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- Settings, backup ---------- */
+// The list shows which AIs already have a key.
+function fillList(){
+  $('provider').replaceChildren(...Object.entries(PROVIDERS).map(([id, p]) => new Option(p.name + (cfg.keys[id] ? ' ✓' : ''), id)));
+  $('provider').value = cfg.provider;
+}
+function showProvider(){
+  $('provider').value = cfg.provider;
+  $('model').value = cfg.models[cfg.provider] ?? PROVIDERS[cfg.provider].model;
+  $('model').placeholder = 'model name';
+  $('models').replaceChildren();
+}
+function openSettings(){
+  $('keyFields').replaceChildren(...Object.entries(PROVIDERS).map(([id, p]) => {
+    const label = el('label', '', p.name + ' key ');
+    if (p.key){
+      const a = el('a', 'hint', 'get key');
+      a.href = p.key; a.target = '_blank'; a.rel = 'noopener';
+      label.append(a);
+    }
+    const input = el('input');
+    input.type = 'password'; input.dataset.id = id; input.value = cfg.keys[id] || ''; input.autocomplete = 'off';
+    label.append(input);
+    return label;
+  }));
+  $('customUrl').value = cfg.customUrl;
+  $('budget').value = cfg.budget;
+  $('settings').showModal();
+}
+$('save').onclick = () => {
+  $('keyFields').querySelectorAll('input').forEach(i => cfg.keys[i.dataset.id] = i.value.trim());
+  cfg.customUrl = $('customUrl').value.trim();
+  cfg.budget = Math.max(2000, Number($('budget').value) || 100000);
+  saveCfg(); $('settings').close(); fillList(); render();
+};
+$('cancel').onclick = () => $('settings').close();
+$('settingsBtn').onclick = openSettings;
+$('provider').onchange = () => { cfg.provider = $('provider').value; saveCfg(); showProvider(); render(); };
+$('model').onchange = () => { cfg.models[cfg.provider] = $('model').value.trim(); saveCfg(); };
+$('load').onclick = loadModels;
+$('send').onclick = send;
+$('input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); } };
+$('menu').onclick = () => $('side').classList.toggle('open');
+$('newChat').onclick = () => {
+  current = chats.find(c => !c.messages.length) || addChat();
+  $('side').classList.remove('open'); render(); $('input').focus();
+};
+$('backup').onclick = () => download('ai-agent-chats.json', chats.filter(c => c.messages.length));
+$('sort').onclick = sortChat;
+$('libraryBtn').onclick = showLibrary;
+$('libClose').onclick = () => $('library').close();
+$('restoreBtn').onclick = () => $('restore').click();
+$('restore').onchange = async () => {
+  try {
+    const data = JSON.parse(await $('restore').files[0].text());
+    const valid = c => c && typeof c.id === 'string' && typeof c.title === 'string' &&
+      Array.isArray(c.messages) && c.messages.every(m => typeof m.text === 'string' && ['user','assistant'].includes(m.role));
+    if (!Array.isArray(data) || !data.every(valid)) throw new Error('This is not a backup file.');
+    for (const c of data){
+      chats = chats.filter(x => x.id !== c.id);
+      chats.push(c);
+      await persist(c);
+    }
+    current = data[0] || current;
+    render();
+  } catch (e) { alert(e.message); }
+  $('restore').value = '';
+};
+
+(async () => {
+  if (!PROVIDERS[cfg.provider]) cfg.provider = 'gemini';
+  fillList();
+  showProvider();
+  try { db = await openDB(); chats = await store('readonly', s => s.getAll()); }
+  catch { alert('This browser is blocking storage. Chats will not be saved.'); }
+  current = [...chats].sort((a, b) => b.updated - a.updated)[0] || addChat();
+  render();
+})();
+</script>
+</body>
+</html>
