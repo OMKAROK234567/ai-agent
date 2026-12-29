@@ -2017,10 +2017,20 @@ function showPage() {
 /* ==========================================================================
    11. SELECTORS, SETTINGS & EVENT WIRING
    ========================================================================== */
+const AGENTS = ['omnichat','fusionprompt','aimosaic','echosphere','nexustalk','polyverse','conversync','synthtalk','kaleidobot','unitychat'];
+const pickerValue = () => cfg.provider === 'auto' && AGENTS.includes(cfg.persona) ? 'agent:' + cfg.persona : cfg.provider;
+function addAgentOptions() {
+  const group = document.createElement('optgroup');
+  group.label = 'My agents (use free AI)';
+  group.append(...AGENTS.map(id => new Option(PERSONAS[id].name, 'agent:' + id)));
+  $('provider').append(group);
+}
+
 function fillProviderSelects() {
   const opts = () => Object.entries(PROVIDERS).map(([id, p]) => new Option(p.name + (cfg.keys[id] ? ' ✓' : ''), id));
   $('provider').replaceChildren(...opts());
-  $('provider').value = cfg.provider;
+  addAgentOptions();
+  $('provider').value = pickerValue();
   $('provider2').replaceChildren(...opts());
   $('provider2').value = cfg.provider2;
 }
@@ -2043,7 +2053,7 @@ function fillModelsFor(selectEl, providerId, currentVal) {
 }
 
 function showProvider() {
-  $('provider').value = cfg.provider;
+  $('provider').value = pickerValue();
   $('load').hidden = cfg.provider === 'auto' || cfg.provider === 'demo';
   fillModelsFor($('model'), cfg.provider, cfg.models[cfg.provider]);
   fillModelsFor($('model2'), cfg.provider2, cfg.model2);
@@ -2116,7 +2126,12 @@ $('save').onclick = () => {
   saveCfg(); $('settings').close(); fillProviderSelects(); showProvider(); render(); showPage();
   toast('Settings saved.', 'ok');
 };
-$('provider').onchange = () => { cfg.provider = $('provider').value; saveCfg(); showProvider(); render(); if (!cfg.lists[cfg.provider]) loadModels(true); };
+$('provider').onchange = () => {
+  const value = $('provider').value;
+  if (value.startsWith('agent:')) { cfg.persona = value.slice(6); cfg.provider = 'auto'; }
+  else { cfg.provider = value; if (AGENTS.includes(cfg.persona)) cfg.persona = 'default'; }
+  $('persona').value = cfg.persona;
+  saveCfg(); showProvider(); render(); if (!cfg.lists[cfg.provider]) loadModels(true); };
 $('provider2').onchange = () => { cfg.provider2 = $('provider2').value; cfg.model2 = PROVIDERS[cfg.provider2].model; saveCfg(); showProvider(); };
 $('model').onchange = async () => {
   let name = $('model').value;
@@ -2132,7 +2147,7 @@ $('model2').onchange = async () => {
 };
 $('load').onclick = () => loadModels(false);
 $('persona').onchange = () => {
-  cfg.persona = $('persona').value; saveCfg();
+  cfg.persona = $('persona').value; saveCfg(); showProvider();
   if (cfg.persona === 'custom' && !cfg.customPersona) openSettings();
   toast(`Agent: ${PERSONAS[cfg.persona].name}`);
 };
