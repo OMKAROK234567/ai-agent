@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My AI Agent</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--text:#1d2129;--muted:#667085;--line:#e4e7ec;--accent:#4f46e5;--me:#eef0ff;--err:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#101114;--panel:#181a20;--text:#e8e9ed;--muted:#9aa0ad;--line:#2b2e37;--accent:#818cf8;--me:#252849;--err:#fda29b}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.6 system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;height:100dvh;display:flex}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+aside{width:260px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:2px;padding:12px;overflow:auto}
+.brand{font-size:20px;font-weight:700;padding:4px 8px 10px}
+.nav{text-align:left;border-color:transparent;background:transparent}
+.nav:hover,.nav.on{background:var(--me)}
+a.nav{display:block;padding:7px 10px;text-decoration:none;color:inherit;border-radius:8px}
+#page{flex:1;overflow:auto;padding:24px;min-width:0}
+#page>*{max-width:800px;margin-left:auto;margin-right:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.label{color:var(--muted);font-size:12px;padding:10px 8px 2px}
+#chatList{flex:1;min-height:120px;overflow:auto}
+#projectList{border-left:2px solid var(--line);margin-left:10px;padding-left:6px;max-height:180px;overflow:auto;flex:none}
+.chat{display:flex;gap:2px}
+.chat button{border-color:transparent;background:transparent}
+.chat button:first-child{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chat.on button:first-child,.chat button:hover{background:var(--me)}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{display:flex;gap:8px;padding:10px;align-items:center}
+#title{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#msgs{flex:1;overflow:auto;padding:16px}
+.msg{max-width:800px;margin:0 auto 14px;padding:10px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.user{background:var(--me)}
+.msg.assistant{background:var(--panel);border:1px solid var(--line)}
+#libBody .msg{border:1px solid var(--line)}
+.msg small{display:block;color:var(--muted);margin-bottom:2px}
+.msg pre{background:var(--bg);padding:10px;border-radius:8px;overflow:auto;margin:6px 0;white-space:pre}
+.msg code{background:var(--bg);padding:1px 4px;border-radius:4px}
+.copy{font-size:12px;padding:2px 8px;margin-top:6px}
+.note{max-width:800px;margin:0 auto 14px;color:var(--muted);text-align:center}
+.hello{font-size:26px;margin-top:18vh}
+.error{color:var(--err)}
+footer{padding:0 12px 8px}
+#composer{max-width:800px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:8px 10px;box-shadow:0 2px 12px #0000000f}
+#input{width:100%;resize:none;border:0;outline:0;background:transparent}
+#composer:focus-within{border-color:var(--accent)}
+#picker{display:flex;gap:6px;align-items:center}
+#picker select{border-color:transparent;min-width:0;max-width:45%;text-overflow:ellipsis}
+#model{flex:0 1 auto}
+#load{border-color:transparent}
+#send{margin-left:auto;width:38px;height:38px;border-radius:50%;padding:0}
+.foot{text-align:center;color:var(--muted);font-size:12px;padding-top:4px}
+.pill{border-radius:999px;padding:6px 18px;background:linear-gradient(135deg,#6366f1,#a855f7);border:0;color:#fff;font-weight:600;white-space:nowrap}
+#account{width:min(380px,94vw);border-radius:22px;padding:26px;text-align:center;box-shadow:0 20px 60px #0004}
+#account::backdrop{background:#0b0b1480;backdrop-filter:blur(4px)}
+#authClose{position:absolute;top:12px;right:12px;border:0;background:transparent}
+.logo{width:52px;height:52px;margin:0 auto;border-radius:16px;display:grid;place-items:center;font-size:26px;color:#fff;background:linear-gradient(135deg,#6366f1,#a855f7)}
+#account h3{margin:12px 0 2px;font-size:22px}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:4px;margin-top:12px}
+.seg button{flex:1;border:0;background:transparent}
+.seg button.on{background:var(--panel);font-weight:600;box-shadow:0 1px 4px #0002}
+#authForm{text-align:left}
+#account input{border-radius:12px;padding:10px 12px;margin-top:4px}
+#account .check{display:flex;gap:8px;align-items:center;font-weight:400;font-size:13px}
+#account .check input{width:auto;margin:0}
+#code{text-align:center;font-size:24px;letter-spacing:8px}
+#authMsg{color:var(--muted);font-size:13px;min-height:1.6em;text-align:center}
+.wide{width:100%;border-radius:12px;padding:11px;font-weight:600}
+.links{text-align:center}
+.links button{border:0;background:transparent;color:var(--accent)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;width:min(560px,94vw);max-height:90vh;overflow:auto}
+dialog label{display:block;margin-top:10px;font-weight:600}
+dialog input{width:100%}
+.hint{color:var(--muted);font-size:13px;font-weight:400}
+a{color:var(--accent)}
+#menu{display:none}
+#pageMenu{display:none}
+[hidden]{display:none!important}
+@media (max-width:700px){
+  aside{position:fixed;inset:0 auto 0 0;z-index:2;transform:translateX(-100%)}
+  aside.open{transform:none}
+  #menu,#pageMenu{display:inline-block}
+}
+</style>
+</head>
+<body>
+<aside id="side">
+  <div class="brand">✦ My AI Agent</div>
+  <button id="newChat" class="nav">＋ New chat</button>
+  <button id="searchBtn" class="nav">🔍 Search</button>
+  <button id="projectsBtn" class="nav">🗂 Projects</button>
+  <button id="libraryBtn" class="nav">📚 Your library</button>
+  <a class="nav" href="#models">🤖 AI models</a>
+  <a class="nav" href="#help">❓ Help</a>
+  <a class="nav" href="#about">ℹ️ About</a>
+  <input id="search" type="search" placeholder="Search all chats…" aria-label="Search chats" hidden>
+  <div id="projectList" hidden></div>
+  <div class="label" id="listLabel">Recent chats</div>
+  <div id="chatList"></div>
+  <button id="settingsBtn" class="nav">⚙ API keys</button>
+  <button id="backup" class="nav">⬇ Download backup</button>
+  <button id="restoreBtn" class="nav">⬆ Restore backup</button>
+  <input id="restore" type="file" accept=".json" hidden>
+</aside>
+<main>
+  <header>
+    <button id="menu" aria-label="Show menu">☰</button>
+    <strong id="title"></strong>
+    <button id="sort">✓ Sort this chat</button>
+    <button id="accountBtn" class="pill">Log in</button>
+  </header>
+  <div id="msgs" aria-live="polite"></div>
+  <footer>
+    <div id="composer">
+      <textarea id="input" rows="2" placeholder="Ask anything…" aria-label="Message"></textarea>
+      <div id="picker">
+        <select id="provider" aria-label="Choose AI"></select>
+        <select id="model" aria-label="Choose model"></select>
+        <button id="load" title="Reload model list" aria-label="Reload model list">↻</button>
+        <button id="send" class="primary" aria-label="Send">↑</button>
+      </div>
+    </div>
+    <div class="foot">AI can make mistakes. Check important answers.</div>
+  </footer>
+</main>
+
+<section id="page" hidden></section>
+
+<dialog id="settings">
+  <h3>API keys</h3>
+  <p class="hint">Keys are saved only in this browser. Do not use this on a shared computer. Fill only the AI you want to use.</p>
+  <div id="keyFields"></div>
+  <label hidden>Custom AI base URL <span class="hint">(any OpenAI-compatible API, ends with /v1)</span><input id="customUrl" placeholder="https://example.com/v1"></label>
+  <label>History sent to AI, max characters <span class="hint">(all history stays saved; lower this if you get "too long" or token limit errors)</span><input id="budget" type="number" min="2000" step="1000"></label>
+  <p style="text-align:right"><button id="cancel">Cancel</button> <button id="save" class="primary">Save</button></p>
+</dialog>
+
+<dialog id="account">
+  <button type="button" id="authClose" aria-label="Close">✕</button>
+  <div class="logo">✦</div>
+  <h3 id="authTitle">Welcome back</h3>
+  <p class="hint" id="authSub">Log in to save your chats and open them on any device.</p>
+  <div id="tabs2" class="seg"><button type="button" id="tabLogin">Log in</button><button type="button" id="tabSignup">Sign up</button></div>
+  <form id="authForm">
+    <div id="stepUser">
+      <label>Gmail<input id="email" type="email" autocomplete="email" placeholder="yourname@gmail.com"></label>
+      <label>Password<input id="password" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
+      <label class="check"><input type="checkbox" id="showPass"> Show password</label>
+    </div>
+    <div id="stepCode" hidden>
+      <label>Code from your email<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••"></label>
+    </div>
+    <p id="authMsg" role="status"></p>
+    <button class="primary wide" id="authGo">Log in</button>
+    <p class="links" id="codeLinks" hidden><button type="button" id="resend">Send code again</button> <button type="button" id="back">Back</button></p>
+  </form>
+</dialog>
+
+<dialog id="library">
+  <h3>Sorted data</h3>
+  <p id="tabs"></p>
+  <div id="libBody"></div>
+  <p style="text-align:right"><button id="libDownload">Download this list</button> <button id="libClose">Close</button></p>
+</dialog>
+
+<script src="sort.js"></script>
+<script>
+/* ===== LOGIN SETUP: paste your two Supabase values between the quotes ===== */
+const SUPABASE_URL = 'https://mmaestswgofbgttgtsdt.supabase.co';   // like https://abcd.supabase.co
+const SUPABASE_KEY = 'sb_publishable_ebSBQt4WnK1aZ2Nddp6Icg_wC0U5gEr';   // the publishable key (sb_publishable_...). NEVER the secret key.
+/* ========================================================================== */
+const PROVIDERS = {
+  auto:       {name:'⚡ Auto',     type:'auto',   base:'', model:'fast', key:''},
+  gemini:     {name:'Gemini',      type:'gemini', base:'https://generativelanguage.googleapis.com/v1beta', model:'gemini-3.8-flash', key:'https://aistudio.google.com/apikey'},
+  openrouter: {name:'OpenRouter',  type:'openai', base:'https://openrouter.ai/api/v1', model:'openrouter/free', key:'https://openrouter.ai/keys'},
+  groq:       {name:'Groq',        type:'openai', base:'https://api.groq.com/openai/v1', model:'', key:'https://console.groq.com/keys'},
+};
+const $ = id => document.getElementById(id);
+let cfg = {keys:{}, models:{}, lists:{}, projects:[], provider:'auto', customUrl:'', budget:100000};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('agentCfg') || '{}')); } catch {}
+const saveCfg = () => { try { localStorage.setItem('agentCfg', JSON.stringify(cfg)); } catch { alert('This browser is blocking storage. Keys will be lost on reload.'); } };
+
+/* ---------- Chat history in IndexedDB (much bigger than localStorage) ---------- */
+const KINDS = ['code', 'links', 'notes', 'tasks'];
+let db = null, chats = [], current = null, busy = false;
+const openDB = () => new Promise((ok, no) => {
+  const r = indexedDB.open('aiAgent', 2);
+  r.onupgradeneeded = () => {
+    for (const name of ['chats', ...KINDS])
+      if (!r.result.objectStoreNames.contains(name)) r.result.createObjectStore(name, {keyPath:'id'});
+  };
+  r.onblocked = () => alert('Close other tabs of this app, then reload.');
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+});
+function store(mode, fn, name = 'chats'){
+  return new Promise((ok, no) => {
+    const t = db.transaction(name, mode), req = fn(t.objectStore(name));
+    t.oncomplete = () => ok(req.result);
+    t.onerror = t.onabort = () => no(t.error);
+  });
+}
+async function persist(chat){
+  chat.updated = Date.now();
+  if (session){ chat.owner = session.id; chat.dirty = true; }
+  if (db){
+    try { await store('readwrite', s => s.put(chat)); }
+    catch (e) { alert('Could not save chat: ' + e.message + '\nDownload a backup now.'); }
+  }
+  if (session && URL_BASE && chat.messages.length) push(chat);
+}
+const newChat = () => ({id: Date.now() + '-' + Math.random().toString(36).slice(2), title:'New chat', updated: Date.now(), messages: []});
+
+/* ---------- Account and cloud sync (Supabase) ---------- */
+const URL_BASE = SUPABASE_URL.replace(/\/+$/, '');
+let session = null, queue = Promise.resolve();
+try { session = JSON.parse(localStorage.getItem('agentSession')); } catch {}
+function setSession(d){
+  session = d && d.access_token ? {access: d.access_token, refresh: d.refresh_token,
+    expires: Date.now() + d.expires_in * 1000, id: d.user.id, email: d.user.email} : null;
+  try { session ? localStorage.setItem('agentSession', JSON.stringify(session)) : localStorage.removeItem('agentSession'); } catch {}
+  $('accountBtn').textContent = session ? session.email[0].toUpperCase() + ' · Log out' : 'Log in';
+  $('accountBtn').title = session ? session.email : 'Log in or sign up';
+}
+async function supa(path, options = {}){
+  const res = await fetch(URL_BASE + path, {...options, headers: {apikey: SUPABASE_KEY, 'Content-Type':'application/json', ...options.headers}});
+  const d = await res.json().catch(() => null);
+  if (!res.ok){
+    const err = new Error(d?.msg || d?.message || d?.error_description || ('Error ' + res.status));
+    err.status = res.status;
+    throw err;
+  }
+  return d;
+}
+let refreshing = null;
+async function rest(path, options = {}){
+  if (session && session.expires < Date.now() + 60000){
+    refreshing ||= supa('/auth/v1/token?grant_type=refresh_token', {method:'POST', body: JSON.stringify({refresh_token: session.refresh})})
+      .then(setSession, e => { if (e.status === 400 || e.status === 401){ setSession(null); alert('Please log in again.'); } throw e; })
+      .finally(() => refreshing = null);
+    await refreshing;
+  }
+  if (!session) throw new Error('Not logged in.');
+  return supa('/rest/v1/' + path, {...options, headers: {Authorization: 'Bearer ' + session.access, ...options.headers}});
+}
+const mine = c => !c.owner || c.owner === session?.id;
+const valid = c => c && typeof c.id === 'string' && typeof c.title === 'string' &&
+  Array.isArray(c.messages) && c.messages.every(m => typeof m.text === 'string' && ['user','assistant'].includes(m.role));
+const putLocal = async c => { if (db) await store('readwrite', s => s.put(c)); };
+async function dropLocal(c){
+  chats = chats.filter(x => x !== c);
+  if (db) for (const name of ['chats', ...KINDS]) await store('readwrite', s => s.delete(c.id), name);
+}
+// Uploads one at a time, so an older copy can never overwrite a newer one.
+function push(chat){
+  queue = queue.then(async () => {
+    if (!session || chat.owner !== session.id || !chats.includes(chat)) return;
+    const sent = chat.updated, {dirty, ...data} = chat;
+    await rest('chats?on_conflict=user_id,id', {method:'POST', headers: {Prefer:'resolution=merge-duplicates,return=minimal'},
+      body: JSON.stringify({id: chat.id, data, updated: sent})});
+    if (chat.updated === sent){ chat.dirty = false; await putLocal(chat); }
+  }).catch(e => console.warn('Sync failed, will retry:', e.message));
+  return queue;
+}
+let syncing = false;
+async function sync(){
+  if (!session || !URL_BASE || syncing || busy) return;
+  syncing = true;
+  const uid = session.id;
+  try {
+    await queue;
+    const remote = [];
+    for (let from = 0;; from += 500){
+      const rows = await rest('chats?select=data&order=id&limit=500&offset=' + from);
+      remote.push(...rows.map(r => r.data));
+      if (rows.length < 500) break;
+    }
+    if (session?.id !== uid || busy) return;
+    const ids = new Set();
+    for (const r of remote.filter(valid)){
+      ids.add(r.id);
+      const local = chats.find(c => c.id === r.id);
+      if (local && local.updated >= r.updated) continue;
+      const fresh = {...r, owner: uid, dirty: false};
+      if (local) chats[chats.indexOf(local)] = fresh; else chats.push(fresh);
+      if (current === local) current = fresh;
+      if (fresh.project && !cfg.projects.includes(fresh.project)) cfg.projects.push(fresh.project);
+      await putLocal(fresh);
+    }
+    for (const c of [...chats]){
+      if (c.owner === uid && !c.dirty && !ids.has(c.id) && c.messages.length) await dropLocal(c);
+      else if (c.messages.length && (!c.owner || c.dirty)){ c.owner = uid; c.dirty = true; await putLocal(c); await push(c); }
+    }
+    if (!chats.includes(current)) current = chats[0] || addChat();
+    saveCfg(); render();
+  } catch (e) { render('Could not sync: ' + e.message); }
+  finally { syncing = false; }
+}
+let mode = 'login', pending = '';
+function authView(next, message = ''){
+  mode = next;
+  const code = mode === 'code', signup = mode === 'signup';
+  $('authTitle').textContent = code ? 'Enter your code' : signup ? 'Create account' : 'Welcome back';
+  $('authSub').textContent = code ? 'We sent an email to ' + pending + '. Check Spam too.' : 'Save your chats and open them on any device.';
+  $('tabs2').hidden = $('stepUser').hidden = code;
+  $('stepCode').hidden = $('codeLinks').hidden = !code;
+  $('tabLogin').className = mode === 'login' ? 'on' : '';
+  $('tabSignup').className = signup ? 'on' : '';
+  $('authGo').textContent = code ? 'Verify' : signup ? 'Sign up' : 'Log in';
+  $('password').autocomplete = signup ? 'new-password' : 'current-password';
+  $('email').required = $('password').required = !code;
+  $('code').required = code;
+  $('authMsg').textContent = message;
+}
+const post = (path, data) => supa(path, {method:'POST', body: JSON.stringify(data)});
+async function signedIn(d){
+  setSession(d);
+  $('password').value = $('code').value = '';
+  $('account').close();
+  await reloadChats();
+  await sync();
+}
+async function authenticate(){
+  if (!$('authForm').reportValidity()) return;
+  const email = $('email').value.trim().toLowerCase(), password = $('password').value;
+  if (mode === 'signup' && !email.endsWith('@gmail.com')) return authView('signup', 'Please use a Gmail address (@gmail.com).');
+  $('authGo').disabled = true; $('authMsg').textContent = 'Please wait…';
+  try {
+    if (mode === 'code') await signedIn(await post('/auth/v1/verify', {type:'email', email: pending, token: $('code').value.replace(/\D/g, '')}));
+    else {
+      pending = email;
+      const d = await post(mode === 'signup' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password', {email, password});
+      if (d?.access_token) await signedIn(d);
+      else authView('code', 'Type the code. If the email only has a link, click it, then log in.');
+    }
+  } catch (e) {
+    if (/not confirmed/i.test(e.message)){ authView('code'); await resend(); }
+    else $('authMsg').textContent = e.message;
+  }
+  $('authGo').disabled = false;
+}
+async function resend(){
+  try { await post('/auth/v1/resend', {type:'signup', email: pending}); $('authMsg').textContent = 'Email sent.'; }
+  catch (e) { $('authMsg').textContent = e.message; }
+}
+async function reloadChats(){
+  if (db) chats = (await store('readonly', s => s.getAll())).filter(mine);
+  current = [...chats].sort((a, b) => b.updated - a.updated)[0] || addChat();
+  render();
+}
+async function logout(){
+  if (busy || !confirm('Log out of ' + session.email + '?')) return;
+  while (syncing) await new Promise(ok => setTimeout(ok, 200));
+  await sync();
+  if (chats.some(c => c.dirty) && !confirm('Some chats are not uploaded yet. They stay hidden on this device until you log in again. Log out?')) return;
+  for (const c of [...chats]) if (c.owner && !c.dirty) await dropLocal(c);
+  try { await supa('/auth/v1/logout?scope=local', {method:'POST', headers: {Authorization: 'Bearer ' + session.access}}); } catch {}
+  if (confirm('Also remove API keys from this browser? Press OK on a shared computer.')) cfg.keys = {};
+  cfg.projects = []; project = ''; saveCfg(); setSession(null);
+  fillList(); await reloadChats();
+}
+
+/* ---------- Talking to each AI ---------- */
+// Keep the newest messages that fit inside the budget, and start with a user message.
+function context(messages){
+  const out = []; let size = 0;
+  for (let i = messages.length - 1; i >= 0; i--){
+    size += messages[i].text.length;
+    if (size > cfg.budget && out.length) break;
+    out.unshift({role: messages[i].role, text: messages[i].text});
+  }
+  while (out.length > 1 && out[0].role !== 'user') out.shift();
+  // Join neighbours with the same role (happens after a failed send).
+  return out.reduce((a, m) => {
+    const last = a[a.length - 1];
+    if (last && last.role === m.role) last.text += '\n\n' + m.text; else a.push(m);
+    return a;
+  }, []);
+}
+const baseOf = id => id === 'custom' ? cfg.customUrl.replace(/\/+$/, '') : PROVIDERS[id].base;
+function headers(id){
+  const key = cfg.keys[id] || '', type = PROVIDERS[id].type;
+  if (type === 'gemini') return {'Content-Type':'application/json', 'x-goog-api-key': key};
+  if (type === 'claude') return {'Content-Type':'application/json', 'x-api-key': key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'};
+  return key ? {'Content-Type':'application/json', Authorization:'Bearer ' + key} : {'Content-Type':'application/json'};
+}
+async function request(url, options){
+  let res;
+  try { res = await fetch(url, options); }
+  catch { throw new Error('Could not connect. Check your internet, or this AI blocks calls from a browser.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok){
+    const err = new Error((data.error && (data.error.message || data.error)) || ('Error ' + res.status));
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+// Reads a streamed reply line by line. Stops if the AI is silent for 30 seconds.
+async function ask(id, model, messages, onText = () => {}){
+  const type = PROVIDERS[id].type, hist = context(messages);
+  const simple = hist.map(m => ({role: m.role, content: m.text}));
+  let path, body;
+  if (type === 'gemini'){
+    path = '/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse';
+    body = {contents: hist.map(m => ({role: m.role === 'user' ? 'user' : 'model', parts:[{text: m.text}]}))};
+  } else if (type === 'claude'){
+    path = '/messages'; body = {model, max_tokens: 8192, stream: true, messages: simple};
+  } else {
+    path = '/chat/completions'; body = {model, stream: true, messages: simple};
+  }
+  // One piece of a stream, or a whole reply if the server does not stream.
+  const piece = d => {
+    if (d.error) throw new Error(d.error.message || 'The AI stopped with an error.');
+    if (type === 'gemini') return (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+    if (type === 'claude') return d.delta?.text || (d.content || []).map(b => b.text || '').join('');
+    return d.choices?.[0]?.delta?.content || d.choices?.[0]?.message?.content || '';
+  };
+  const stop = new AbortController();
+  let timer, text = '';
+  const wait = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), 30000); };
+  try {
+    wait();
+    const res = await fetch(baseOf(id) + path, {method:'POST', headers: headers(id), body: JSON.stringify(body), signal: stop.signal});
+    if (!res.ok){
+      const d = await res.json().catch(() => ({}));
+      const err = new Error(d.error?.message || d.error || ('Error ' + res.status));
+      err.status = res.status;
+      throw err;
+    }
+    if ((res.headers.get('content-type') || '').includes('application/json')) text = piece(await res.json());
+    else {
+      const reader = res.body.getReader(), decoder = new TextDecoder();
+      let buffer = '';
+      for (;;){
+        const {value, done} = await reader.read();
+        wait();
+        buffer += decoder.decode(value || new Uint8Array(), {stream: !done});
+        const lines = buffer.split('\n');
+        buffer = done ? '' : lines.pop();
+        for (const line of lines){
+          const data = line.startsWith('data:') ? line.slice(5).trim() : '';
+          if (!data || data === '[DONE]') continue;
+          text += piece(JSON.parse(data));
+          onText(text);
+        }
+        if (done) break;
+      }
+    }
+  } catch (e) {
+    if (stop.signal.aborted) throw new Error('No answer for 30 seconds.');
+    if (e instanceof TypeError) throw new Error('Could not connect. Check your internet, or this AI blocks calls from a browser.');
+    throw e;
+  } finally { clearTimeout(timer); }
+  if (!text) throw new Error('The AI sent an empty answer. Try again or choose another model.');
+  return text;
+}
+// Auto mode: which model each AI uses for "fast" and for "smart".
+const AUTO = {
+  gemini:     {fast:'gemini-3.5-flash-lite', smart:'gemini-3.8-flash'},
+  openrouter: {fast:'openrouter/free', smart:'openrouter/free'},
+  claude:     {fast:'claude-haiku-5-5', smart:'claude-sonnet-5-6'}
+};
+function routes(){
+  const id = cfg.provider;
+  if (id !== 'auto') return [{id, model: cfg.models[id] ?? PROVIDERS[id].model}];
+  const mode = cfg.models.auto === 'smart' ? 'smart' : 'fast';
+  return ['gemini','groq','openrouter']
+    .filter(p => cfg.keys[p])
+    .map(p => ({id: p, model: AUTO[p]?.[mode] || cfg.models[p] || PROVIDERS[p].model}))
+    .filter(r => r.model);
+}
+// Try each route in turn until one answers.
+async function askAny(messages, onText){
+  const list = routes(), errors = [];
+  for (const {id, model} of list){
+    try { return {text: await ask(id, model, messages, t => onText?.(t, id, model)), by: PROVIDERS[id].name + ' · ' + model}; }
+    catch (e) {
+      errors.push(PROVIDERS[id].name + ': ' + e.message);
+      onText?.('', id, model);
+    }
+  }
+  throw new Error(errors.join('\n'));
+}
+// Models that can be used on a free tier. Providers change these, so update when needed.
+const FREE = {
+  gemini: n => /^(gemini-(3\.8-flash|3\.6-flash|3\.5-flash-lite|3\.1-flash-lite)$|gemma-4)/.test(n),
+  openrouter: n => n === 'openrouter/free' || n.endsWith(':free'),
+  groq: n => !/whisper|tts|guard|orpheus/i.test(n)
+};
+function fillModels(){
+  $('load').hidden = cfg.provider === 'auto';
+  if (cfg.provider === 'auto'){
+    $('model').replaceChildren(new Option('Fast', 'fast'), new Option('Smart', 'smart'));
+    $('model').value = cfg.models.auto === 'smart' ? 'smart' : 'fast';
+    return;
+  }
+  const id = cfg.provider, ok = n => n && FREE[id](n);
+  const chosen = ok(cfg.models[id]) ? cfg.models[id] : PROVIDERS[id].model;
+  if (cfg.models[id] && cfg.models[id] !== chosen){ delete cfg.models[id]; saveCfg(); }
+  const names = [...new Set([chosen, PROVIDERS[id].model, ...(cfg.lists[id] || [])])].filter(ok);
+  $('model').replaceChildren(...(chosen ? [] : [new Option('Choose model', '')]), ...names.map(n => new Option(n, n)));
+  $('model').value = chosen;
+}
+// quiet = load in the background without showing errors
+async function loadModels(quiet){
+  const id = cfg.provider, type = PROVIDERS[id].type;
+  if (!baseOf(id) || (id !== 'custom' && !cfg.keys[id])) return quiet || openSettings();
+  $('load').disabled = true;
+  try {
+    const query = type === 'gemini' ? '?pageSize=1000' : type === 'claude' ? '?limit=1000' : '';
+    const d = await request(baseOf(id) + '/models' + query, {headers: headers(id)});
+    const names = type === 'gemini'
+      ? d.models.filter(m => m.supportedGenerationMethods?.includes('generateContent')).map(m => m.name.replace('models/', ''))
+      : d.data.map(m => m.id);
+    cfg.lists[id] = names.filter(n => !/embed|tts|image|audio|whisper|moderation|realtime|antigravity|robotics|computer-use|deep-research|live|veo|imagen|lyria|aqa/i.test(n)).sort();
+    saveCfg();
+    if (cfg.provider === id) fillModels();
+  } catch (e) { if (!quiet) alert(e.message); }
+  $('load').disabled = false;
+}
+
+/* ---------- Screen ---------- */
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+// Shows **bold**, `code` and # headings. Uses text nodes only, so it stays safe.
+function rich(text){
+  const out = document.createDocumentFragment();
+  text.replace(/^#{1,6} +(.*)$/gm, (_, t) => '**' + t.replace(/\*\*/g, '') + '**')
+    .split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).forEach(p => {
+      if (/^\*\*[^*\n]+\*\*$/.test(p)) out.append(el('strong', '', p.slice(2, -2)));
+      else if (/^`[^`\n]+`$/.test(p)) out.append(el('code', '', p.slice(1, -1)));
+      else if (p) out.append(document.createTextNode(p));
+    });
+  return out;
+}
+function bubble(m){
+  const box = el('div', 'msg ' + m.role);
+  box.append(el('small', '', m.role === 'user' ? 'You' : m.by));
+  // Text between ``` marks is shown as a code block. textContent keeps it safe.
+  m.text.split('```').forEach((part, i) => {
+    if (i % 2) box.append(el('pre', '', part.replace(/^[^\n]*\n/, '')));
+    else if (part) box.append(rich(part));
+  });
+  const copy = el('button', 'copy', 'Copy');
+  copy.onclick = () => navigator.clipboard.writeText(m.text).then(() => copy.textContent = 'Copied');
+  box.append(el('div'), copy);
+  return box;
+}
+let project = '', query = '';
+function renderSide(){
+  const q = query.toLowerCase();
+  const shown = [...chats].sort((a, b) => b.updated - a.updated).filter(c => q
+    ? c.title.toLowerCase().includes(q) || c.messages.some(m => m.text.toLowerCase().includes(q))
+    : !project || c.project === project);
+  $('listLabel').textContent = q ? 'Search results (' + shown.length + ')' : project ? 'Chats in ' + project : 'Recent chats';
+  $('chatList').replaceChildren(...shown.map(c => {
+    const row = el('div', 'chat' + (c === current ? ' on' : ''));
+    const open = el('button', '', c.title);
+    open.title = c.title;
+    open.onclick = () => { location.hash = ''; current = c; $('side').classList.remove('open'); render(); };
+    const del = el('button', '', '✕');
+    del.setAttribute('aria-label', 'Delete chat');
+    del.disabled = busy;
+    del.onclick = async () => {
+      if (!confirm('Delete "' + c.title + '"?')) return;
+      if (c.owner){
+        try { await queue; await rest('chats?id=eq.' + encodeURIComponent(c.id), {method:'DELETE'}); }
+        catch (e) { return alert('Could not delete online, so the chat is kept: ' + e.message); }
+      }
+      await dropLocal(c);
+      if (current === c) current = chats[0] || addChat();
+      render();
+    };
+    row.append(open, del);
+    return row;
+  }));
+  const all = el('button', 'nav' + (project ? '' : ' on'), 'All chats');
+  all.onclick = () => pickProject('');
+  const add = el('button', 'nav', '＋ New project');
+  add.onclick = () => {
+    const name = (prompt('Project name') || '').trim();
+    if (!name) return;
+    if (!cfg.projects.includes(name)) { cfg.projects.push(name); saveCfg(); }
+    pickProject(name);
+  };
+  $('projectList').replaceChildren(all, ...cfg.projects.map(name => {
+    const row = el('div', 'chat' + (name === project ? ' on' : ''));
+    const open = el('button', '', name);
+    open.onclick = () => pickProject(name);
+    const del = el('button', '', '✕');
+    del.setAttribute('aria-label', 'Delete project');
+    del.onclick = async () => {
+      if (!confirm('Delete project "' + name + '"? Its chats are kept.')) return;
+      cfg.projects = cfg.projects.filter(p => p !== name); saveCfg();
+      for (const c of chats.filter(c => c.project === name)) { delete c.project; if (c.messages.length) await persist(c); }
+      if (project === name) project = '';
+      render();
+    };
+    row.append(open, del);
+    return row;
+  }), add);
+}
+// Choosing a project shows its chats and opens one of them (or a new one).
+function pickProject(name){
+  project = name; query = ''; $('search').value = '';
+  const mine = chats.filter(c => !name || c.project === name).sort((a, b) => b.updated - a.updated);
+  current = mine[0] || addChat();
+  render();
+}
+
+function render(error){
+  renderSide();
+  $('title').textContent = (current.project ? current.project + ' / ' : '') + current.title;
+  const box = $('msgs');
+  box.replaceChildren(...current.messages.map(bubble));
+  if (!current.messages.length) box.append(el('div', 'note hello', 'How can I help you today?'));
+  if (error) box.append(el('div', 'note error', error));
+  const last = current.messages[current.messages.length - 1];
+  if (busy){
+    if (live?.chat === current){ const n = el('div', 'msg assistant', live.text); n.id = 'live'; box.append(n); }
+    else box.append(el('div', 'note', 'Thinking…'));
+  }
+  else if (last?.role === 'user'){
+    const wrap = el('div', 'note'), retry = el('button', 'primary', 'Get answer from ' + PROVIDERS[cfg.provider].name);
+    retry.onclick = reply;
+    wrap.append(retry);
+    box.append(wrap);
+  }
+  $('send').disabled = $('sort').disabled = busy;
+  box.scrollTop = box.scrollHeight;
+}
+function addChat(){
+  const c = newChat();
+  if (project) c.project = project;
+  chats.push(c); return c;
+}
+
+let live = null;
+async function reply(){
+  if (busy) return;
+  const id = cfg.provider, chat = current;
+  if (id === 'auto' ? !routes().length : !baseOf(id) || (id !== 'custom' && !cfg.keys[id])) return openSettings();
+  if (!routes()[0].model) return render('Choose a model in the message box first.');
+  busy = true; live = null; render();
+  let error = '';
+  try {
+    const {text, by} = await askAny(chat.messages, (t, p, m) => {
+      live = t ? {chat, text: t, by: PROVIDERS[p].name + ' · ' + m} : null;
+      if (chat !== current) return;
+      const box = $('msgs'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+      let node = $('live');
+      if (!node){ node = el('div', 'msg assistant'); node.id = 'live'; box.append(node); }
+      node.textContent = t || 'Trying another AI…';
+      if (atEnd) box.scrollTop = box.scrollHeight;
+    });
+    chat.messages.push({role:'assistant', text, by});
+    await persist(chat);
+  } catch (e) {
+    error = e.message;
+    if (/quota|rate.?limit|credit|demand/i.test(e.message)) error += '\n\nChoose another AI or ⚡ Auto, then press "Get answer".';
+  }
+  busy = false; live = null;
+  render(current === chat ? error : '');
+}
+async function send(){
+  const text = $('input').value.trim();
+  if (!text || busy) return;
+  if (!current.messages.length) current.title = text.slice(0, 40);
+  current.messages.push({role:'user', text});
+  $('input').value = '';
+  await persist(current);
+  render();
+  reply();
+}
+
+/* ---------- Sort a finished chat into separate stores ---------- */
+const save = (name, chat, items) => store('readwrite', s => items.length
+  ? s.put({id: chat.id, title: chat.title, items}) : s.delete(chat.id), name);
+
+async function sortChat(){
+  const chat = current, id = cfg.provider;
+  if (busy) return;
+  if (!db) return alert('Storage is blocked, so sorting cannot be saved.');
+  if (!chat.messages.length) return alert('Chat something first.');
+  busy = true; render();
+  let message;
+  try {
+    // Code and links are found without AI, so this works even if your limit is finished.
+    const code = findCode(chat.messages), links = findLinks(chat.messages);
+    await save('code', chat, code);
+    await save('links', chat, links);
+    message = 'Saved ' + code.length + ' code block(s) and ' + links.length + ' link(s).';
+    try {
+      if (!routes()[0]?.model || (id !== 'auto' && id !== 'custom' && !cfg.keys[id])) throw new Error('Choose an AI with a key and a model.');
+      const prompt = 'Summarise our chat above. Reply with only JSON: {"notes":["important point"],"tasks":["thing I still need to do"]}. Use the language of the chat. Use [] if there is nothing.';
+      const ai = parseAI((await askAny([...chat.messages, {role:'user', text: prompt}])).text);
+      await save('notes', chat, ai.notes);
+      await save('tasks', chat, ai.tasks);
+      message += '\nAI saved ' + ai.notes.length + ' note(s) and ' + ai.tasks.length + ' task(s).';
+    } catch (e) { message += '\nNotes and tasks were not updated: ' + e.message; }
+  } catch (e) { message = 'Could not save: ' + e.message; }
+  busy = false; render();
+  alert(message);
+}
+
+let kind = 'code';
+async function showLibrary(){
+  if (!db) return alert('Storage is blocked.');
+  const rows = await store('readonly', s => s.getAll(), kind);
+  $('tabs').replaceChildren(...KINDS.map(k => {
+    const b = el('button', k === kind ? 'primary' : '', k[0].toUpperCase() + k.slice(1));
+    b.onclick = () => { kind = k; showLibrary(); };
+    return b;
+  }));
+  $('libBody').replaceChildren(...rows.flatMap(row => [el('h4', '', row.title), ...row.items.map(item => {
+    const box = el('div', 'msg');
+    if (kind === 'code') box.append(el('small', '', item.lang), el('pre', '', item.text));
+    else if (kind === 'links'){
+      const a = el('a', '', item);
+      a.href = item; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      box.append(a);
+    } else box.textContent = item;
+    return box;
+  })]));
+  if (!rows.length) $('libBody').append(el('p', 'hint', 'Nothing here yet. Finish a chat and press "Sort this chat".'));
+  $('libDownload').onclick = () => download('ai-agent-' + kind + '.json', rows);
+  if (!$('library').open) $('library').showModal();
+}
+function download(filename, data){
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- Extra pages ---------- */
+function showPage(){
+  const name = location.hash.slice(1), page = $('page');
+  const known = ['models','help','about'].includes(name);
+  document.querySelector('main').hidden = known;
+  page.hidden = !known;
+  $('side').classList.remove('open');
+  if (!known) return;
+  const menu = el('button', '', '☰'); menu.id = 'pageMenu';
+  menu.onclick = () => $('side').classList.toggle('open');
+  const back = el('button', 'primary', '← Back to chat');
+  back.onclick = () => { location.hash = ''; };
+  const top = el('p'); top.append(menu, ' ', back);
+  page.replaceChildren(top);
+  const card = (title, text) => { const c = el('div', 'card'); c.append(el('strong', '', title), el('p', 'hint', text)); return c; };
+  const cards = list => { const g = el('div', 'cards'); g.append(...list); return g; };
+  if (name === 'models'){
+    page.append(el('h2', '', 'AI models'), cards(Object.entries(PROVIDERS).map(([id, p]) => {
+      const ready = id === 'auto' ? Object.values(cfg.keys).some(Boolean) : id === 'custom' ? !!cfg.customUrl : !!cfg.keys[id];
+      const c = card(p.name, id === 'auto' ? 'Picks an AI with a key. If it fails, tries the next.' : ready ? 'Key added ✓' : 'No key yet');
+      const use = el('button', ready ? 'primary' : '', ready ? 'Use' : 'Add key');
+      use.onclick = () => {
+        if (!ready) return openSettings();
+        cfg.provider = id; saveCfg(); showProvider(); location.hash = ''; render();
+      };
+      c.append(use);
+      return c;
+    })));
+  } else if (name === 'help'){
+    page.append(el('h2', '', 'Help'), cards([
+      card('1. Add a key', 'Open API keys and paste at least one key.'),
+      card('2. Choose an AI', '⚡ Auto is easiest. Fast gives quick answers; Smart uses stronger models.'),
+      card('Free AIs only', 'Gemini, Groq and OpenRouter have free tiers with limits. For Groq, choose a model once.'),
+      card('Sort this chat', 'Saves code, links, notes and tasks in Your library.'),
+      card('Save all chats', 'Log in to save chats online. You can also use Download backup.')
+    ]));
+  } else {
+    page.append(el('h2', '', 'About'), cards([
+      card('My AI Agent', 'One chat for many AIs, with shared history.'),
+      card('DevOps', 'Git and GitHub, automatic tests, a Docker build, and deployment with GitHub Actions to GitHub Pages.'),
+      card('Privacy', 'API keys stay in your browser. Chats are also saved online if you log in. Messages go to the AI you use.')
+    ]));
+  }
+}
+window.addEventListener('hashchange', showPage);
+
+/* ---------- Settings, backup ---------- */
+// The list shows which AIs already have a key.
+function fillList(){
+  $('provider').replaceChildren(...Object.entries(PROVIDERS).map(([id, p]) => new Option(p.name + (cfg.keys[id] ? ' ✓' : ''), id)));
+  $('provider').value = cfg.provider;
+}
+function showProvider(){
+  $('provider').value = cfg.provider;
+  fillModels();
+  if (cfg.provider !== 'auto' && !cfg.lists[cfg.provider]) loadModels(true);
+}
+function openSettings(){
+  $('keyFields').replaceChildren(...Object.entries(PROVIDERS).filter(([id]) => id !== 'auto').map(([id, p]) => {
+    const label = el('label', '', p.name + ' key ');
+    if (p.key){
+      const a = el('a', 'hint', 'get key');
+      a.href = p.key; a.target = '_blank'; a.rel = 'noopener';
+      label.append(a);
+    }
+    const input = el('input');
+    input.type = 'password'; input.dataset.id = id; input.value = cfg.keys[id] || ''; input.autocomplete = 'off';
+    label.append(input);
+    return label;
+  }));
+  $('customUrl').value = cfg.customUrl;
+  $('budget').value = cfg.budget;
+  $('settings').showModal();
+}
+$('save').onclick = () => {
+  $('keyFields').querySelectorAll('input').forEach(i => cfg.keys[i.dataset.id] = i.value.trim());
+  cfg.customUrl = $('customUrl').value.trim();
+  cfg.budget = Math.max(2000, Number($('budget').value) || 100000);
+  cfg.lists = {};
+  saveCfg(); $('settings').close(); fillList(); showProvider(); render(); showPage();
+};
+$('cancel').onclick = () => $('settings').close();
+$('settingsBtn').onclick = openSettings;
+$('accountBtn').onclick = () => {
+  if (session) return logout();
+  if (!URL_BASE || !SUPABASE_KEY) return alert('Login is not set up yet. Add your Supabase URL and publishable key at the top of the script in index.html.');
+  authView('login'); $('account').showModal();
+};
+$('authForm').onsubmit = e => { e.preventDefault(); authenticate(); };
+$('tabLogin').onclick = () => authView('login');
+$('tabSignup').onclick = () => authView('signup');
+$('back').onclick = () => authView('login');
+$('resend').onclick = resend;
+$('showPass').onchange = () => { $('password').type = $('showPass').checked ? 'text' : 'password'; };
+$('authClose').onclick = () => $('account').close();
+window.addEventListener('focus', sync);
+window.addEventListener('online', sync);
+$('provider').onchange = () => { cfg.provider = $('provider').value; saveCfg(); showProvider(); render(); };
+$('model').onchange = () => {
+  if ($('model').value) { cfg.models[cfg.provider] = $('model').value; saveCfg(); }
+};
+$('load').onclick = () => loadModels();
+$('searchBtn').onclick = () => {
+  $('search').hidden = !$('search').hidden;
+  query = $('search').value = '';
+  if (!$('search').hidden) $('search').focus();
+  renderSide();
+};
+$('search').oninput = () => { query = $('search').value.trim(); renderSide(); };
+$('projectsBtn').onclick = () => { $('projectList').hidden = !$('projectList').hidden; };
+$('send').onclick = send;
+$('input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); } };
+$('menu').onclick = () => $('side').classList.toggle('open');
+$('newChat').onclick = () => {
+  location.hash = '';
+  current = chats.find(c => !c.messages.length && (c.project || '') === project) || addChat();
+  $('side').classList.remove('open'); render(); $('input').focus();
+};
+$('backup').onclick = () => download('ai-agent-chats.json', chats.filter(c => c.messages.length));
+$('sort').onclick = sortChat;
+$('libraryBtn').onclick = showLibrary;
+$('libClose').onclick = () => $('library').close();
+$('restoreBtn').onclick = () => $('restore').click();
+$('restore').onchange = async () => {
+  try {
+    const data = JSON.parse(await $('restore').files[0].text());
+    if (!Array.isArray(data) || !data.every(valid)) throw new Error('This is not a backup file.');
+    for (const c of data){
+      delete c.owner; delete c.dirty;
+      chats = chats.filter(x => x.id !== c.id);
+      chats.push(c);
+      await persist(c);
+      if (typeof c.project === 'string' && !cfg.projects.includes(c.project)) cfg.projects.push(c.project);
+    }
+    saveCfg();
+    current = data[0] || current;
+    render();
+  } catch (e) { alert(e.message); }
+  $('restore').value = '';
+};
+
+(async () => {
+  if (!PROVIDERS[cfg.provider]) cfg.provider = 'auto';
+  fillList();
+  showProvider();
+  try { db = await openDB(); chats = (await store('readonly', s => s.getAll())).filter(mine); }
+  catch { alert('This browser is blocking storage. Chats will not be saved.'); }
+  current = [...chats].sort((a, b) => b.updated - a.updated)[0] || addChat();
+  if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname);
+  setSession(session && {access_token: session.access, refresh_token: session.refresh, expires_in: (session.expires - Date.now()) / 1000, user: {id: session.id, email: session.email}});
+  render();
+  showPage();
+  sync();
+})();
+</script>
+</body>
+</html>
