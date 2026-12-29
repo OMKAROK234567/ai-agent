@@ -134,7 +134,7 @@ a{color:var(--accent)}
   <h3>API keys</h3>
   <p class="hint">Keys are saved only in this browser. Do not use this on a shared computer. Fill only the AI you want to use.</p>
   <div id="keyFields"></div>
-  <label>Custom AI base URL <span class="hint">(any OpenAI-compatible API, ends with /v1)</span><input id="customUrl" placeholder="https://example.com/v1"></label>
+  <label hidden>Custom AI base URL <span class="hint">(any OpenAI-compatible API, ends with /v1)</span><input id="customUrl" placeholder="https://example.com/v1"></label>
   <label>History sent to AI, max characters <span class="hint">(all history stays saved; lower this if you get "too long" or token limit errors)</span><input id="budget" type="number" min="2000" step="1000"></label>
   <p style="text-align:right"><button id="cancel">Cancel</button> <button id="save" class="primary">Save</button></p>
 </dialog>
@@ -178,13 +178,6 @@ const PROVIDERS = {
   gemini:     {name:'Gemini',      type:'gemini', base:'https://generativelanguage.googleapis.com/v1beta', model:'gemini-3.8-flash', key:'https://aistudio.google.com/apikey'},
   openrouter: {name:'OpenRouter',  type:'openai', base:'https://openrouter.ai/api/v1', model:'openrouter/free', key:'https://openrouter.ai/keys'},
   groq:       {name:'Groq',        type:'openai', base:'https://api.groq.com/openai/v1', model:'', key:'https://console.groq.com/keys'},
-  openai:     {name:'ChatGPT',     type:'openai', base:'https://api.openai.com/v1', model:'chat-latest', key:'https://platform.openai.com/api-keys'},
-  claude:     {name:'Claude',      type:'claude', base:'https://api.anthropic.com/v1', model:'claude-sonnet-5-6', key:'https://console.anthropic.com/settings/keys'},
-  grok:       {name:'Grok',        type:'openai', base:'https://api.x.ai/v1', model:'', key:'https://console.x.ai'},
-  deepseek:   {name:'DeepSeek',    type:'openai', base:'https://api.deepseek.com', model:'', key:'https://platform.deepseek.com/api_keys'},
-  mistral:    {name:'Mistral',     type:'openai', base:'https://api.mistral.ai/v1', model:'', key:'https://console.mistral.ai/api-keys'},
-  perplexity: {name:'Perplexity',  type:'openai', base:'https://api.perplexity.ai', model:'sonar', key:'https://www.perplexity.ai/settings/api'},
-  custom:     {name:'Custom AI',   type:'openai', base:'', model:'', key:''}
 };
 const $ = id => document.getElementById(id);
 let cfg = {keys:{}, models:{}, lists:{}, projects:[], provider:'auto', customUrl:'', budget:100000};
@@ -476,7 +469,7 @@ function routes(){
   const id = cfg.provider;
   if (id !== 'auto') return [{id, model: cfg.models[id] ?? PROVIDERS[id].model}];
   const mode = cfg.models.auto === 'smart' ? 'smart' : 'fast';
-  return ['gemini','groq','openrouter','openai','claude','grok','deepseek','mistral','perplexity']
+  return ['gemini','groq','openrouter']
     .filter(p => cfg.keys[p])
     .map(p => ({id: p, model: AUTO[p]?.[mode] || cfg.models[p] || PROVIDERS[p].model}))
     .filter(r => r.model);
@@ -493,6 +486,12 @@ async function askAny(messages, onText){
   }
   throw new Error(errors.join('\n'));
 }
+// Models that can be used on a free tier. Providers change these, so update when needed.
+const FREE = {
+  gemini: n => /^(gemini-(3\.8-flash|3\.6-flash|3\.5-flash-lite|3\.1-flash-lite)$|gemma-4)/.test(n),
+  openrouter: n => n === 'openrouter/free' || n.endsWith(':free'),
+  groq: n => !/whisper|tts|guard|orpheus/i.test(n)
+};
 function fillModels(){
   $('load').hidden = cfg.provider === 'auto';
   if (cfg.provider === 'auto'){
@@ -500,10 +499,11 @@ function fillModels(){
     $('model').value = cfg.models.auto === 'smart' ? 'smart' : 'fast';
     return;
   }
-  const id = cfg.provider, chosen = cfg.models[id] ?? PROVIDERS[id].model;
-  const names = [...new Set([chosen, PROVIDERS[id].model, ...(cfg.lists[id] || [])])].filter(Boolean);
-  $('model').replaceChildren(...(chosen ? [] : [new Option('Choose model', '')]),
-    ...names.map(n => new Option(n, n)), new Option('Type a model name…', '__type'));
+  const id = cfg.provider, ok = n => n && FREE[id](n);
+  const chosen = ok(cfg.models[id]) ? cfg.models[id] : PROVIDERS[id].model;
+  if (cfg.models[id] && cfg.models[id] !== chosen){ delete cfg.models[id]; saveCfg(); }
+  const names = [...new Set([chosen, PROVIDERS[id].model, ...(cfg.lists[id] || [])])].filter(ok);
+  $('model').replaceChildren(...(chosen ? [] : [new Option('Choose model', '')]), ...names.map(n => new Option(n, n)));
   $('model').value = chosen;
 }
 // quiet = load in the background without showing errors
@@ -517,7 +517,7 @@ async function loadModels(quiet){
     const names = type === 'gemini'
       ? d.models.filter(m => m.supportedGenerationMethods?.includes('generateContent')).map(m => m.name.replace('models/', ''))
       : d.data.map(m => m.id);
-    cfg.lists[id] = names.filter(n => !/embed|tts|image|audio|whisper|moderation|realtime/i.test(n)).sort();
+    cfg.lists[id] = names.filter(n => !/embed|tts|image|audio|whisper|moderation|realtime|antigravity|robotics|computer-use|deep-research|live|veo|imagen|lyria|aqa/i.test(n)).sort();
     saveCfg();
     if (cfg.provider === id) fillModels();
   } catch (e) { if (!quiet) alert(e.message); }
@@ -775,7 +775,7 @@ function showPage(){
     page.append(el('h2', '', 'Help'), cards([
       card('1. Add a key', 'Open API keys and paste at least one key.'),
       card('2. Choose an AI', '⚡ Auto is easiest. Fast gives quick answers; Smart uses stronger models.'),
-      card('More AIs in Auto', 'Add more keys. For Groq, Grok, DeepSeek and Mistral, also choose a model once.'),
+      card('Free AIs only', 'Gemini, Groq and OpenRouter have free tiers with limits. For Groq, choose a model once.'),
       card('Sort this chat', 'Saves code, links, notes and tasks in Your library.'),
       card('Save all chats', 'Log in to save chats online. You can also use Download backup.')
     ]));
@@ -842,10 +842,7 @@ window.addEventListener('focus', sync);
 window.addEventListener('online', sync);
 $('provider').onchange = () => { cfg.provider = $('provider').value; saveCfg(); showProvider(); render(); };
 $('model').onchange = () => {
-  let name = $('model').value;
-  if (name === '__type') name = (prompt('Model name') || '').trim();
-  if (name) { cfg.models[cfg.provider] = name; saveCfg(); }
-  fillModels();
+  if ($('model').value) { cfg.models[cfg.provider] = $('model').value; saveCfg(); }
 };
 $('load').onclick = () => loadModels();
 $('searchBtn').onclick = () => {
