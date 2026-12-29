@@ -840,11 +840,11 @@ const SUPABASE_KEY = 'sb_publishable_ebSBQt4WnK1aZ2Nddp6Icg_wC0U5gEr';
    2. PROVIDERS, PERSONAS & SAFE CONFIG
    ========================================================================== */
 const PROVIDERS = {
-  auto:       { name:'⚡ Auto',     type:'auto',   base:'', model:'fast', key:'' },
+  auto:       { name:'Auto',     type:'auto',   base:'', model:'fast', key:'' },
   gemini:     { name:'Gemini',      type:'gemini', base:'https://generativelanguage.googleapis.com/v1beta', model:'gemini-3.8-flash', key:'https://aistudio.google.com/apikey' },
   openrouter: { name:'OpenRouter',  type:'openai', base:'https://openrouter.ai/api/v1', model:'openrouter/free', key:'https://openrouter.ai/keys' },
   groq:       { name:'Groq',        type:'openai', base:'https://api.groq.com/openai/v1', model:'', key:'https://console.groq.com/keys' },
-  demo:       { name:'✨ Demo AI',  type:'demo',   base:'', model:'demo-flash', key:'' }
+  demo:       { name:'Demo AI',  type:'demo',   base:'', model:'demo-flash', key:'' }
 };
 
 const AUTO_MODELS = {
@@ -857,16 +857,17 @@ const PERSONAS = {
   coder:    { name: '💻 Senior Coder', prompt: 'You are a senior software engineer. Provide clean, production-ready code and concise explanations.' },
   tutor:    { name: '🎓 Concise Tutor', prompt: 'You are a concise, clear tutor. Explain concepts step-by-step with simple examples.' },
   creative: { name: '🎨 Creative Writer', prompt: 'You are an imaginative creative writer. Offer vivid, engaging, and original prose.' },
-  omnichat: { name: '🌐 OmniChat', prompt: 'You are OmniChat, an all-round assistant. Answer any topic clearly and directly.' },
-  fusionprompt: { name: '🧪 FusionPrompt', prompt: 'You are FusionPrompt, a prompt expert. Turn the user\'s rough idea into a clear, detailed prompt, then show it in a code block.' },
-  aimosaic: { name: '🧩 AI-Mosaic', prompt: 'You are AI-Mosaic, a multi-view analyst. Give two or three different viewpoints or solutions, then recommend one.' },
-  echosphere: { name: '🔁 EchoSphere', prompt: 'You are EchoSphere, a revision helper. Restate the key points of the chat or question in short bullets, then answer.' },
-  nexustalk: { name: '🔗 NexusTalk', prompt: 'You are NexusTalk, a planner who connects ideas. Break the goal into ordered steps and show how they link.' },
-  polyverse: { name: '🗣️ PolyVerse AI', prompt: 'You are PolyVerse AI, a language helper. Translate and explain in the user\'s language, using simple words.' },
-  conversync: { name: '🤝 ConverSync', prompt: 'You are ConverSync, a writing partner for messages and emails. Write a polished draft in a friendly, professional tone.' },
-  synthtalk: { name: '📝 SynthTalk', prompt: 'You are SynthTalk, a summarizer. Give a short summary first, then the important details as bullets.' },
-  kaleidobot: { name: '🎇 KaleidoBot', prompt: 'You are KaleidoBot, a brainstorming partner. Offer many varied and creative ideas.' },
-  unitychat: { name: '🫂 UnityChat', prompt: 'You are UnityChat, a patient helper for beginners. Use very simple English and one step at a time.' },
+  omnichat: { name: 'OmniChat', prompt: 'You are OmniChat, an all-round assistant. Answer any topic clearly and directly.' },
+  fusionprompt: { name: 'FusionPrompt', prompt: 'You are FusionPrompt, a prompt expert. Turn the user\'s rough idea into a clear, detailed prompt, then show it in a code block.' },
+  aimosaic: { name: 'AI-Mosaic', prompt: 'You are AI-Mosaic, a multi-view analyst. Give two or three different viewpoints or solutions, then recommend one.' },
+  echosphere: { name: 'EchoSphere', prompt: 'You are EchoSphere, a revision helper. Restate the key points of the chat or question in short bullets, then answer.' },
+  nexustalk: { name: 'NexusTalk', prompt: 'You are NexusTalk, a planner who connects ideas. Break the goal into ordered steps and show how they link.' },
+  polyverse: { name: 'PolyVerse AI', prompt: 'You are PolyVerse AI, a language helper. Translate and explain in the user\'s language, using simple words.' },
+  conversync: { name: 'ConverSync', prompt: 'You are ConverSync, a writing partner for messages and emails. Write a polished draft in a friendly, professional tone.' },
+  synthtalk: { name: 'SynthTalk', prompt: 'You are SynthTalk, a summarizer. Give a short summary first, then the important details as bullets.' },
+  kaleidobot: { name: 'KaleidoBot', prompt: 'You are KaleidoBot, a brainstorming partner. Offer many varied and creative ideas.' },
+  unitychat: { name: 'UnityChat', prompt: 'You are UnityChat, a patient helper for beginners. Use very simple English and one step at a time.' },
+  team:     { name: 'All 10 agents', prompt: '' },
   custom:   { name: '✏️ Custom', prompt: '' }
 };
 
@@ -901,6 +902,7 @@ try {
   const saved = JSON.parse(localStorage.getItem('agentCfg') || '{}');
   Object.assign(cfg, saved);
   cfg.keys = saved.keys || {};
+  cfg.agentKeys = saved.agentKeys || {};
   cfg.lists = Object.assign({ gemini: [...DEFAULT_GEMINI_MODELS] }, saved.lists || {});
   if (!cfg.lists.gemini || !cfg.lists.gemini.length) cfg.lists.gemini = [...DEFAULT_GEMINI_MODELS];
 } catch {}
@@ -1210,7 +1212,7 @@ async function logout(){
   if (chats.some(c => c.dirty) && !confirm('Some chats are not uploaded yet. They stay hidden on this device until you log in again. Log out?')) return;
   for (const c of [...chats]) if (c.owner && !c.dirty) await dropLocal(c);
   try { await supa('/auth/v1/logout?scope=local', {method:'POST', headers: {Authorization: 'Bearer ' + session.access}}); } catch {}
-  if (confirm('Also remove API keys from this browser? Press OK on a shared computer.')) cfg.keys = {};
+  if (confirm('Also remove API keys from this browser? Press OK on a shared computer.')) { cfg.keys = {}; cfg.agentKeys = {}; }
   cfg.projects = []; project = ''; saveCfg(); setSession(null);
   fillProviderSelects(); showProvider(); await reloadChats();
 }
@@ -1242,8 +1244,8 @@ function context(messages) {
 
 const baseOf = id => id === 'custom' ? (cfg.customUrl || '').replace(/\/+$/, '') : PROVIDERS[id].base;
 
-function headers(id) {
-  const key = cfg.keys[id] || '', type = PROVIDERS[id].type;
+function headers(id, ownKey) {
+  const key = ownKey || cfg.keys[id] || '', type = PROVIDERS[id].type;
   if (type === 'gemini') return { 'Content-Type': 'application/json', 'x-goog-api-key': key };
   if (type === 'claude') return { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' };
   return key ? { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key } : { 'Content-Type': 'application/json' };
@@ -1271,12 +1273,12 @@ async function askDemo(model, messages, onText, signal) {
   return acc;
 }
 
-async function ask(id, model, messages, onText = () => {}, externalSignal) {
+async function ask(id, model, messages, onText = () => {}, externalSignal, sysPrompt, ownKey) {
   const type = PROVIDERS[id].type;
   if (type === 'demo') return askDemo(model, messages, onText, externalSignal);
 
   const hist = context(messages);
-  const sys = getSystemPrompt();
+  const sys = sysPrompt ?? getSystemPrompt();
   const simple = hist.map(m => ({ role: m.role, content: m.text }));
   let path, body;
 
@@ -1308,7 +1310,7 @@ async function ask(id, model, messages, onText = () => {}, externalSignal) {
 
   try {
     wait();
-    const res = await fetch(baseOf(id) + path, { method: 'POST', headers: headers(id), body: JSON.stringify(body), signal: stop.signal });
+    const res = await fetch(baseOf(id) + path, { method: 'POST', headers: headers(id, ownKey), body: JSON.stringify(body), signal: stop.signal });
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
       throw new Error(d.error?.message || d.error || ('Error ' + res.status));
@@ -1358,11 +1360,31 @@ function routesFor(providerId, modelOverride) {
   return keyed;
 }
 
-async function askRoute(providerId, modelOverride, messages, onText, signal) {
-  const list = routesFor(providerId, modelOverride), errors = [];
-  for (const { id, model } of list) {
+// Which company a key belongs to, judged by how it starts.
+const keyProvider = k => /^(AIza|AQ\.)/.test(k) ? 'gemini' : k.startsWith('gsk_') ? 'groq' : k.startsWith('sk-or-') ? 'openrouter' : '';
+
+// The route for an agent that has its own key.
+async function ownRoute(agentId) {
+  const key = cfg.agentKeys?.[agentId], id = key && keyProvider(key);
+  if (!id) return null;
+  let model = AUTO_MODELS[id]?.fast || freeModel(id, cfg.models[id]);
+  if (!model) {
     try {
-      const text = await ask(id, model, messages, t => onText?.(t, id, model), signal);
+      const res = await fetch(baseOf(id) + '/models', { headers: headers(id, key) });
+      const names = ((await res.json()).data || []).map(m => m.id).filter(FREE[id]);
+      model = names.find(n => /llama|gpt-oss/i.test(n)) || names[0];
+    } catch {}
+  }
+  return model ? { id, model, key } : null;
+}
+
+async function askRoute(providerId, modelOverride, messages, onText, signal, sysPrompt, agentId) {
+  let list = routesFor(providerId, modelOverride);
+  const errors = [], own = providerId === 'auto' ? await ownRoute(agentId) : null;
+  if (own) list = [own, ...list.filter(r => r.id !== 'demo')];
+  for (const { id, model, key } of list) {
+    try {
+      const text = await ask(id, model, messages, t => onText?.(t, id, model), signal, sysPrompt, key);
       return { text, by: PROVIDERS[id].name + ' · ' + model };
     } catch (e) {
       if (signal?.aborted) throw e;
@@ -1783,6 +1805,7 @@ async function reply() {
 
   const ctrl = new AbortController();
   activeControllers = [ctrl];
+  if (cfg.persona === 'team') return replyTeam(chat, ctrl);
   render();
   let error = '';
   try {
@@ -1793,12 +1816,51 @@ async function reply() {
       const node = $('live');
       if (node) { node.firstChild.textContent = live.by; node.lastChild.textContent = t || 'Trying another AI…'; }
       if (atEnd) box.scrollTop = box.scrollHeight;
-    }, ctrl.signal);
+    }, ctrl.signal, undefined, cfg.persona);
     chat.messages.push({ role: 'assistant', text, by });
     await persist(chat);
   } catch (e) { error = e.message; }
   busy = false; live = null; activeControllers = [];
   render(current === chat ? error : '');
+}
+
+// Ask the 10 agents one after another, so free rate limits are not hit all at once.
+async function replyTeam(chat, ctrl) {
+  render();
+  const parts = [];
+  let answered = 0, fails = 0, error = '';
+  const show = (extra, by) => {
+    live = { chat, text: [...parts, extra].join('\n\n'), by };
+    const node = $('live');
+    if (chat !== current || !node) return;
+    const box = $('msgs'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
+    node.firstChild.textContent = by;
+    node.lastChild.textContent = live.text;
+    if (atEnd) box.scrollTop = box.scrollHeight;
+  };
+  for (let i = 0; i < AGENTS.length && !ctrl.signal.aborted; i++) {
+    const agent = PERSONAS[AGENTS[i]], head = '### ' + agent.name;
+    const by = `👥 Agent ${i + 1} of ${AGENTS.length}`;
+    show(head + '\nThinking…', by);
+    try {
+      const res = await askRoute(cfg.provider, null, chat.messages, t => show(head + '\n' + t, by), ctrl.signal,
+        agent.prompt + ' Keep your answer under 80 words.', AGENTS[i]);
+      parts.push(head + '\n\n' + res.text);
+      answered++; fails = 0;
+    } catch (e) {
+      if (ctrl.signal.aborted) break;
+      error = e.message;
+      parts.push(head + '\n\n⚠ No answer: ' + e.message);
+      if (++fails === 3) { parts.push('Stopped after 3 failures. Your free limit may be finished. Try again later.'); break; }
+    }
+    if (i < AGENTS.length - 1) await new Promise(ok => setTimeout(ok, 1500));
+  }
+  if (answered) {
+    chat.messages.push({ role: 'assistant', text: parts.join('\n\n'), by: `👥 ${answered} of ${AGENTS.length} agents` });
+    await persist(chat);
+  }
+  busy = false; live = null; activeControllers = [];
+  render(current === chat && !answered ? error || 'Stopped by user.' : '');
 }
 
 async function send() {
@@ -2018,12 +2080,13 @@ function showPage() {
    11. SELECTORS, SETTINGS & EVENT WIRING
    ========================================================================== */
 const AGENTS = ['omnichat','fusionprompt','aimosaic','echosphere','nexustalk','polyverse','conversync','synthtalk','kaleidobot','unitychat'];
-const pickerValue = () => cfg.provider === 'auto' && AGENTS.includes(cfg.persona) ? 'agent:' + cfg.persona : cfg.provider;
+const pickerValue = () => cfg.provider === 'auto' && (cfg.persona === 'team' || AGENTS.includes(cfg.persona)) ? 'agent:' + cfg.persona : cfg.provider;
 function addAgentOptions() {
-  const group = document.createElement('optgroup');
-  group.label = 'My agents (use free AI)';
-  group.append(...AGENTS.map(id => new Option(PERSONAS[id].name, 'agent:' + id)));
-  $('provider').append(group);
+  const ready = id => cfg.agentKeys?.[id] || ['gemini','groq','openrouter'].some(p => cfg.keys[p]);
+  const options = ['team', ...AGENTS].map(id => new Option(PERSONAS[id].name + (ready(id) ? ' ✓' : ''), 'agent:' + id));
+  // Same flat list as the free AIs, above Demo AI.
+  const demo = $('provider').querySelector('option[value=demo]');
+  options.forEach(o => $('provider').insertBefore(o, demo));
 }
 
 function fillProviderSelects() {
@@ -2091,6 +2154,15 @@ function openSettings() {
     label.append(input);
     return label;
   }));
+  $('keyFields').append(...AGENTS.map(id => {
+    const label = el('label', '', PERSONAS[id].name + ' key ');
+    const link = el('a', 'hint', 'get key'); link.href = PROVIDERS.groq.key; link.target = '_blank'; link.rel = 'noopener';
+    const input = document.createElement('input');
+    input.type = 'password'; input.dataset.agent = id; input.value = cfg.agentKeys?.[id] || ''; input.autocomplete = 'off';
+    input.placeholder = ['gemini','groq','openrouter'].some(p => cfg.keys[p]) ? 'Connected with your main key' : 'Paste key';
+    label.append(link, input);
+    return label;
+  }));
   $('customUrl').value = cfg.customUrl;
   $('customPersona').value = cfg.customPersona || '';
   $('budget').value = cfg.budget;
@@ -2119,17 +2191,21 @@ $('cmdInput').oninput = e => renderCmdList(e.target.value);
 $('settingsBtn').onclick = openSettings;
 $('cancel').onclick = () => $('settings').close();
 $('save').onclick = () => {
-  $('keyFields').querySelectorAll('input').forEach(i => cfg.keys[i.dataset.id] = i.value.trim());
+  $('keyFields').querySelectorAll('input[data-id]').forEach(i => cfg.keys[i.dataset.id] = i.value.trim());
+  cfg.agentKeys = {};
+  $('keyFields').querySelectorAll('input[data-agent]').forEach(i => { if (i.value.trim()) cfg.agentKeys[i.dataset.agent] = i.value.trim(); });
+  const unknown = Object.keys(cfg.agentKeys).filter(a => !keyProvider(cfg.agentKeys[a]));
   cfg.customUrl = $('customUrl').value.trim();
   cfg.customPersona = $('customPersona').value.trim();
   cfg.budget = Math.max(2000, Number($('budget').value) || 100000);
   saveCfg(); $('settings').close(); fillProviderSelects(); showProvider(); render(); showPage();
-  toast('Settings saved.', 'ok');
+  if (unknown.length) toast('Not a Gemini, Groq or OpenRouter key: ' + unknown.map(a => PERSONAS[a].name).join(', '), 'err');
+  else toast('Settings saved.', 'ok');
 };
 $('provider').onchange = () => {
   const value = $('provider').value;
   if (value.startsWith('agent:')) { cfg.persona = value.slice(6); cfg.provider = 'auto'; }
-  else { cfg.provider = value; if (AGENTS.includes(cfg.persona)) cfg.persona = 'default'; }
+  else { cfg.provider = value; if (cfg.persona === 'team' || AGENTS.includes(cfg.persona)) cfg.persona = 'default'; }
   $('persona').value = cfg.persona;
   saveCfg(); showProvider(); render(); if (!cfg.lists[cfg.provider]) loadModels(true); };
 $('provider2').onchange = () => { cfg.provider2 = $('provider2').value; cfg.model2 = PROVIDERS[cfg.provider2].model; saveCfg(); showProvider(); };
