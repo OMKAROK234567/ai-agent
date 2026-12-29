@@ -2156,11 +2156,10 @@ function openSettings() {
   }));
   $('keyFields').append(...AGENTS.map(id => {
     const label = el('label', '', PERSONAS[id].name + ' key ');
-    const link = el('a', 'hint', 'get key'); link.href = PROVIDERS.groq.key; link.target = '_blank'; link.rel = 'noopener';
     const input = document.createElement('input');
     input.type = 'password'; input.dataset.agent = id; input.value = cfg.agentKeys?.[id] || ''; input.autocomplete = 'off';
     input.placeholder = ['gemini','groq','openrouter'].some(p => cfg.keys[p]) ? 'Connected with your main key' : 'Paste key';
-    label.append(link, input);
+    label.append(input);
     return label;
   }));
   $('customUrl').value = cfg.customUrl;
