@@ -54,6 +54,24 @@ footer{padding:0 12px 8px}
 #load{border-color:transparent}
 #send{margin-left:auto;width:38px;height:38px;border-radius:50%;padding:0}
 .foot{text-align:center;color:var(--muted);font-size:12px;padding-top:4px}
+.pill{border-radius:999px;padding:6px 18px;background:linear-gradient(135deg,#6366f1,#a855f7);border:0;color:#fff;font-weight:600;white-space:nowrap}
+#account{width:min(380px,94vw);border-radius:22px;padding:26px;text-align:center;box-shadow:0 20px 60px #0004}
+#account::backdrop{background:#0b0b1480;backdrop-filter:blur(4px)}
+#authClose{position:absolute;top:12px;right:12px;border:0;background:transparent}
+.logo{width:52px;height:52px;margin:0 auto;border-radius:16px;display:grid;place-items:center;font-size:26px;color:#fff;background:linear-gradient(135deg,#6366f1,#a855f7)}
+#account h3{margin:12px 0 2px;font-size:22px}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:4px;margin-top:12px}
+.seg button{flex:1;border:0;background:transparent}
+.seg button.on{background:var(--panel);font-weight:600;box-shadow:0 1px 4px #0002}
+#authForm{text-align:left}
+#account input{border-radius:12px;padding:10px 12px;margin-top:4px}
+#account .check{display:flex;gap:8px;align-items:center;font-weight:400;font-size:13px}
+#account .check input{width:auto;margin:0}
+#code{text-align:center;font-size:24px;letter-spacing:8px}
+#authMsg{color:var(--muted);font-size:13px;min-height:1.6em;text-align:center}
+.wide{width:100%;border-radius:12px;padding:11px;font-weight:600}
+.links{text-align:center}
+.links button{border:0;background:transparent;color:var(--accent)}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;width:min(560px,94vw);max-height:90vh;overflow:auto}
 dialog label{display:block;margin-top:10px;font-weight:600}
 dialog input{width:100%}
@@ -83,7 +101,6 @@ a{color:var(--accent)}
   <div id="projectList" hidden></div>
   <div class="label" id="listLabel">Recent chats</div>
   <div id="chatList"></div>
-  <button id="accountBtn" class="nav">👤 Log in / Sign up</button>
   <button id="settingsBtn" class="nav">⚙ API keys</button>
   <button id="backup" class="nav">⬇ Download backup</button>
   <button id="restoreBtn" class="nav">⬆ Restore backup</button>
@@ -94,6 +111,7 @@ a{color:var(--accent)}
     <button id="menu" aria-label="Show menu">☰</button>
     <strong id="title"></strong>
     <button id="sort">✓ Sort this chat</button>
+    <button id="accountBtn" class="pill">Log in</button>
   </header>
   <div id="msgs" aria-live="polite"></div>
   <footer>
@@ -112,17 +130,6 @@ a{color:var(--accent)}
 
 <section id="page" hidden></section>
 
-<dialog id="account">
-  <h3>Account</h3>
-  <p class="hint">Log in to save your chats online and see them on any device. API keys are never uploaded.</p>
-  <form id="authForm">
-    <label>Email<input id="email" type="email" required autocomplete="email"></label>
-    <label>Password <span class="hint">(at least 6 characters)</span><input id="password" type="password" minlength="6" required autocomplete="current-password"></label>
-    <p id="authMsg" class="hint" role="status"></p>
-    <p style="text-align:right"><button type="button" id="authClose">Cancel</button> <button type="button" id="signup">Sign up</button> <button class="primary">Log in</button></p>
-  </form>
-</dialog>
-
 <dialog id="settings">
   <h3>API keys</h3>
   <p class="hint">Keys are saved only in this browser. Do not use this on a shared computer. Fill only the AI you want to use.</p>
@@ -130,6 +137,27 @@ a{color:var(--accent)}
   <label>Custom AI base URL <span class="hint">(any OpenAI-compatible API, ends with /v1)</span><input id="customUrl" placeholder="https://example.com/v1"></label>
   <label>History sent to AI, max characters <span class="hint">(all history stays saved; lower this if you get "too long" or token limit errors)</span><input id="budget" type="number" min="2000" step="1000"></label>
   <p style="text-align:right"><button id="cancel">Cancel</button> <button id="save" class="primary">Save</button></p>
+</dialog>
+
+<dialog id="account">
+  <button type="button" id="authClose" aria-label="Close">✕</button>
+  <div class="logo">✦</div>
+  <h3 id="authTitle">Welcome back</h3>
+  <p class="hint" id="authSub">Log in to save your chats and open them on any device.</p>
+  <div id="tabs2" class="seg"><button type="button" id="tabLogin">Log in</button><button type="button" id="tabSignup">Sign up</button></div>
+  <form id="authForm">
+    <div id="stepUser">
+      <label>Gmail<input id="email" type="email" autocomplete="email" placeholder="yourname@gmail.com"></label>
+      <label>Password<input id="password" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
+      <label class="check"><input type="checkbox" id="showPass"> Show password</label>
+    </div>
+    <div id="stepCode" hidden>
+      <label>Code from your email<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••"></label>
+    </div>
+    <p id="authMsg" role="status"></p>
+    <button class="primary wide" id="authGo">Log in</button>
+    <p class="links" id="codeLinks" hidden><button type="button" id="resend">Send code again</button> <button type="button" id="back">Back</button></p>
+  </form>
 </dialog>
 
 <dialog id="library">
@@ -202,7 +230,8 @@ function setSession(d){
   session = d && d.access_token ? {access: d.access_token, refresh: d.refresh_token,
     expires: Date.now() + d.expires_in * 1000, id: d.user.id, email: d.user.email} : null;
   try { session ? localStorage.setItem('agentSession', JSON.stringify(session)) : localStorage.removeItem('agentSession'); } catch {}
-  $('accountBtn').textContent = session ? '👤 ' + session.email + ' (log out)' : '👤 Log in / Sign up';
+  $('accountBtn').textContent = session ? session.email[0].toUpperCase() + ' · Log out' : 'Log in';
+  $('accountBtn').title = session ? session.email : 'Log in or sign up';
 }
 async function supa(path, options = {}){
   const res = await fetch(URL_BASE + path, {...options, headers: {apikey: SUPABASE_KEY, 'Content-Type':'application/json', ...options.headers}});
@@ -278,19 +307,52 @@ async function sync(){
   } catch (e) { render('Could not sync: ' + e.message); }
   finally { syncing = false; }
 }
-async function authenticate(signup){
+let mode = 'login', pending = '';
+function authView(next, message = ''){
+  mode = next;
+  const code = mode === 'code', signup = mode === 'signup';
+  $('authTitle').textContent = code ? 'Enter your code' : signup ? 'Create account' : 'Welcome back';
+  $('authSub').textContent = code ? 'We sent an email to ' + pending + '. Check Spam too.' : 'Save your chats and open them on any device.';
+  $('tabs2').hidden = $('stepUser').hidden = code;
+  $('stepCode').hidden = $('codeLinks').hidden = !code;
+  $('tabLogin').className = mode === 'login' ? 'on' : '';
+  $('tabSignup').className = signup ? 'on' : '';
+  $('authGo').textContent = code ? 'Verify' : signup ? 'Sign up' : 'Log in';
+  $('password').autocomplete = signup ? 'new-password' : 'current-password';
+  $('email').required = $('password').required = !code;
+  $('code').required = code;
+  $('authMsg').textContent = message;
+}
+const post = (path, data) => supa(path, {method:'POST', body: JSON.stringify(data)});
+async function signedIn(d){
+  setSession(d);
+  $('password').value = $('code').value = '';
+  $('account').close();
+  await reloadChats();
+  await sync();
+}
+async function authenticate(){
   if (!$('authForm').reportValidity()) return;
-  const body = JSON.stringify({email: $('email').value.trim(), password: $('password').value});
-  $('authMsg').textContent = 'Please wait…';
+  const email = $('email').value.trim().toLowerCase(), password = $('password').value;
+  if (mode === 'signup' && !email.endsWith('@gmail.com')) return authView('signup', 'Please use a Gmail address (@gmail.com).');
+  $('authGo').disabled = true; $('authMsg').textContent = 'Please wait…';
   try {
-    const d = await supa(signup ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password', {method:'POST', body});
-    if (!d?.access_token){ $('authMsg').textContent = 'Check your email, click the confirm link, then log in here.'; return; }
-    setSession(d);
-    $('password').value = ''; $('authMsg').textContent = '';
-    $('account').close();
-    await reloadChats();
-    await sync();
-  } catch (e) { $('authMsg').textContent = e.message; }
+    if (mode === 'code') await signedIn(await post('/auth/v1/verify', {type:'email', email: pending, token: $('code').value.replace(/\D/g, '')}));
+    else {
+      pending = email;
+      const d = await post(mode === 'signup' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password', {email, password});
+      if (d?.access_token) await signedIn(d);
+      else authView('code', 'Type the code. If the email only has a link, click it, then log in.');
+    }
+  } catch (e) {
+    if (/not confirmed/i.test(e.message)){ authView('code'); await resend(); }
+    else $('authMsg').textContent = e.message;
+  }
+  $('authGo').disabled = false;
+}
+async function resend(){
+  try { await post('/auth/v1/resend', {type:'signup', email: pending}); $('authMsg').textContent = 'Email sent.'; }
+  catch (e) { $('authMsg').textContent = e.message; }
 }
 async function reloadChats(){
   if (db) chats = (await store('readonly', s => s.getAll())).filter(mine);
@@ -767,10 +829,14 @@ $('settingsBtn').onclick = openSettings;
 $('accountBtn').onclick = () => {
   if (session) return logout();
   if (!URL_BASE || !SUPABASE_KEY) return alert('Login is not set up yet. Add your Supabase URL and publishable key at the top of the script in index.html.');
-  $('authMsg').textContent = ''; $('account').showModal();
+  authView('login'); $('account').showModal();
 };
-$('authForm').onsubmit = e => { e.preventDefault(); authenticate(false); };
-$('signup').onclick = () => authenticate(true);
+$('authForm').onsubmit = e => { e.preventDefault(); authenticate(); };
+$('tabLogin').onclick = () => authView('login');
+$('tabSignup').onclick = () => authView('signup');
+$('back').onclick = () => authView('login');
+$('resend').onclick = resend;
+$('showPass').onchange = () => { $('password').type = $('showPass').checked ? 'text' : 'password'; };
 $('authClose').onclick = () => $('account').close();
 window.addEventListener('focus', sync);
 window.addEventListener('online', sync);
