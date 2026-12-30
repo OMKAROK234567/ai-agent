@@ -625,6 +625,8 @@ dialog input, dialog select, dialog textarea { width: 100%; margin-top: 4px; }
 #account .check{display:flex;gap:8px;align-items:center;font-weight:400;font-size:13px}
 #account .check input{width:auto;margin:0}
 #code{text-align:center;font-size:24px;letter-spacing:8px}
+#googleBtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:12px;padding:10px}
+.or{color:var(--muted);font-size:12px;text-align:center;margin:10px 0 0}
 #authMsg{color:var(--muted);font-size:13px;min-height:1.6em;text-align:center}
 .wide{width:100%;border-radius:12px;padding:11px;font-weight:600}
 .links{text-align:center}
@@ -780,6 +782,13 @@ dialog input, dialog select, dialog textarea { width: 100%; margin-top: 4px; }
   <p class="hint" id="authSub">Log in to save your chats and open them on any device.</p>
   <div id="tabs2" class="seg"><button type="button" id="tabLogin">Log in</button><button type="button" id="tabSignup">Sign up</button></div>
   <form id="authForm">
+    <div id="googleBox">
+      <button type="button" id="googleBtn" class="wide">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#fff"/><text x="9" y="13" text-anchor="middle" font-size="12" font-weight="700" fill="#4285f4">G</text></svg>
+        Continue with Google
+      </button>
+      <p class="or">or use password</p>
+    </div>
     <div id="stepUser">
       <label>Gmail<input id="email" type="email" autocomplete="email" placeholder="yourname@gmail.com"></label>
       <label>Password<input id="password" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
@@ -842,14 +851,14 @@ const SUPABASE_KEY = 'sb_publishable_ebSBQt4WnK1aZ2Nddp6Icg_wC0U5gEr';
 const PROVIDERS = {
   auto:       { name:'Auto',     type:'auto',   base:'', model:'fast', key:'' },
   gemini:     { name:'Gemini',      type:'gemini', base:'https://generativelanguage.googleapis.com/v1beta', model:'gemini-3.8-flash', key:'https://aistudio.google.com/apikey' },
-  openrouter: { name:'OpenRouter',  type:'openai', base:'https://openrouter.ai/api/v1', model:'openrouter/free', key:'https://openrouter.ai/keys' },
   groq:       { name:'Groq',        type:'openai', base:'https://api.groq.com/openai/v1', model:'', key:'https://console.groq.com/keys' },
+  cohere:     { name:'Cohere',      type:'openai', base:'https://api.cohere.ai/compatibility/v1', model:'command-a-03-2025', key:'https://dashboard.cohere.com/api-keys' },
+  zai:        { name:'Z.ai',        type:'openai', base:'https://api.z.ai/api/paas/v4', model:'glm-4.7-flash', key:'https://z.ai/manage-apikey/apikey-list' },
   demo:       { name:'Demo AI',  type:'demo',   base:'', model:'demo-flash', key:'' }
 };
 
 const AUTO_MODELS = {
   gemini:     { fast:'gemini-3.5-flash-lite', smart:'gemini-3.8-flash' },
-  openrouter: { fast:'openrouter/free', smart:'openrouter/free' }
 };
 
 const PERSONAS = {
@@ -865,9 +874,7 @@ const PERSONAS = {
   polyverse: { name: 'PolyVerse AI', prompt: 'You are PolyVerse AI, a language helper. Translate and explain in the user\'s language, using simple words.' },
   conversync: { name: 'ConverSync', prompt: 'You are ConverSync, a writing partner for messages and emails. Write a polished draft in a friendly, professional tone.' },
   synthtalk: { name: 'SynthTalk', prompt: 'You are SynthTalk, a summarizer. Give a short summary first, then the important details as bullets.' },
-  kaleidobot: { name: 'KaleidoBot', prompt: 'You are KaleidoBot, a brainstorming partner. Offer many varied and creative ideas.' },
-  unitychat: { name: 'UnityChat', prompt: 'You are UnityChat, a patient helper for beginners. Use very simple English and one step at a time.' },
-  team:     { name: 'All 10 agents', prompt: '' },
+  team:     { name: 'All agents', prompt: '' },
   custom:   { name: '✏️ Custom', prompt: '' }
 };
 
@@ -875,8 +882,9 @@ const DEFAULT_GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 // Models that can be used on a free tier. Providers change these, so update when needed.
 const FREE = {
   gemini: n => /^(gemini-(3\.8-flash|3\.6-flash|3\.5-flash-lite|3\.1-flash-lite)$|gemma-4)/.test(n),
-  openrouter: n => n === 'openrouter/free' || n.endsWith(':free'),
-  groq: n => !/whisper|tts|guard|orpheus/i.test(n)
+  groq: n => !/whisper|tts|guard|orpheus/i.test(n),
+  cohere: n => /^command/.test(n),
+  zai: n => /^glm-[\d.]+v?-flash$/.test(n)
 };
 const freeModel = (id, n) => n && FREE[id]?.(n) ? n : PROVIDERS[id].model;
 
@@ -1080,7 +1088,9 @@ function setSession(d){
   $('accountBtn').title = session ? session.email : 'Log in or sign up';
 }
 async function supa(path, options = {}){
-  const res = await fetch(URL_BASE + path, {...options, headers: {apikey: SUPABASE_KEY, 'Content-Type':'application/json', ...options.headers}});
+  let res;
+  try { res = await fetch(URL_BASE + path, {...options, headers: {apikey: SUPABASE_KEY, 'Content-Type':'application/json', ...options.headers}}); }
+  catch { throw new Error('Cannot reach the login server. Try another internet (mobile hotspot), or check that your Supabase project is not paused.'); }
   const d = await res.json().catch(() => null);
   if (!res.ok){
     const err = new Error(d?.msg || d?.message || d?.error_description || ('Error ' + res.status));
@@ -1159,7 +1169,7 @@ function authView(next, message = ''){
   const code = mode === 'code', signup = mode === 'signup';
   $('authTitle').textContent = code ? 'Enter your code' : signup ? 'Create account' : 'Welcome back';
   $('authSub').textContent = code ? 'We sent an email to ' + pending + '. Check Spam too.' : 'Save your chats and open them on any device.';
-  $('tabs2').hidden = $('stepUser').hidden = code;
+  $('tabs2').hidden = $('stepUser').hidden = $('googleBox').hidden = code;
   $('stepCode').hidden = $('codeLinks').hidden = !code;
   $('tabLogin').className = mode === 'login' ? 'on' : '';
   $('tabSignup').className = signup ? 'on' : '';
@@ -1177,6 +1187,11 @@ async function signedIn(d){
   await reloadChats();
   await sync();
 }
+// Where the link in the email should bring the person back to.
+const emailBack = () => '?redirect_to=' + encodeURIComponent(location.origin + location.pathname);
+const mailError = m => /not authorized|sending .*email/i.test(m)
+  ? 'The email could not be sent. The site owner must set up SMTP in Supabase. You can use Continue with Google.'
+  : /rate limit|security purposes/i.test(m) ? 'Too many emails. Wait a while and try again.' : m;
 async function authenticate(){
   if (!$('authForm').reportValidity()) return;
   const email = $('email').value.trim().toLowerCase(), password = $('password').value;
@@ -1186,19 +1201,42 @@ async function authenticate(){
     if (mode === 'code') await signedIn(await post('/auth/v1/verify', {type:'email', email: pending, token: $('code').value.replace(/\D/g, '')}));
     else {
       pending = email;
-      const d = await post(mode === 'signup' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password', {email, password});
+      const d = await post(mode === 'signup' ? '/auth/v1/signup' + emailBack() : '/auth/v1/token?grant_type=password', {email, password});
       if (d?.access_token) await signedIn(d);
       else authView('code', 'Type the code. If the email only has a link, click it, then log in.');
     }
   } catch (e) {
     if (/not confirmed/i.test(e.message)){ authView('code'); await resend(); }
-    else $('authMsg').textContent = e.message;
+    else $('authMsg').textContent = mailError(e.message);
   }
   $('authGo').disabled = false;
 }
+// Google checks the Gmail address, so no password or email code is needed.
+async function googleLogin(){
+  $('authMsg').textContent = 'Please wait…';
+  try {
+    const settings = await supa('/auth/v1/settings');
+    if (!settings?.external?.google) throw new Error('Google login is not switched on yet in Supabase.');
+    location.href = URL_BASE + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname);
+  } catch (e) { $('authMsg').textContent = e.message; }
+}
+$('googleBtn').onclick = googleLogin;
+// Finishes the login when Google sends the person back here.
+async function finishGoogle(){
+  const back = new URLSearchParams(location.hash.slice(1));
+  const access = back.get('access_token'), failed = back.get('error_description');
+  if (!access && !failed) return;
+  history.replaceState(null, '', location.pathname);
+  try {
+    if (failed) throw new Error(failed);
+    const user = await supa('/auth/v1/user', {headers: {Authorization: 'Bearer ' + access}});
+    await signedIn({access_token: access, refresh_token: back.get('refresh_token'), expires_in: Number(back.get('expires_in')) || 3600, user});
+    toast('Logged in as ' + user.email, 'ok');
+  } catch (e) { toast('Google login failed: ' + e.message, 'err'); }
+}
 async function resend(){
-  try { await post('/auth/v1/resend', {type:'signup', email: pending}); $('authMsg').textContent = 'Email sent.'; }
-  catch (e) { $('authMsg').textContent = e.message; }
+  try { await post('/auth/v1/resend' + emailBack(), {type:'signup', email: pending}); $('authMsg').textContent = 'Email sent.'; }
+  catch (e) { $('authMsg').textContent = mailError(e.message); }
 }
 async function reloadChats(){
   chats = (await dbGetAll('chats')).filter(mine);
@@ -1352,7 +1390,7 @@ function routesFor(providerId, modelOverride) {
   if (providerId === 'demo') return [{ id: 'demo', model: modelOverride || cfg.models.demo || 'demo-flash' }];
   if (providerId !== 'auto') return [{ id: providerId, model: freeModel(providerId, modelOverride || cfg.models[providerId]) }];
   const mode = (modelOverride || cfg.models.auto) === 'smart' ? 'smart' : 'fast';
-  const keyed = ['gemini','groq','openrouter']
+  const keyed = ['gemini','groq','cohere','zai']
     .filter(p => cfg.keys[p])
     .map(p => ({ id: p, model: AUTO_MODELS[p]?.[mode] || freeModel(p, cfg.models[p]) }))
     .filter(r => r.model);
@@ -1361,7 +1399,7 @@ function routesFor(providerId, modelOverride) {
 }
 
 // Which company a key belongs to, judged by how it starts.
-const keyProvider = k => /^(AIza|AQ\.)/.test(k) ? 'gemini' : k.startsWith('gsk_') ? 'groq' : k.startsWith('sk-or-') ? 'openrouter' : '';
+const keyProvider = k => /^(AIza|AQ\.)/.test(k) ? 'gemini' : k.startsWith('gsk_') ? 'groq' : '';
 
 // The route for an agent that has its own key.
 async function ownRoute(agentId) {
@@ -2061,7 +2099,7 @@ function showPage() {
     })));
   } else if (name === 'help') {
     page.append(el('h2', '', 'Help'), grid([
-      card('1. Add a key', 'Open API keys and paste a free Gemini, Groq or OpenRouter key. Without a key, Demo AI shows sample replies only.'),
+      card('1. Add a key', 'Open API keys and paste a free Gemini, Groq, Cohere or Z.ai key. Without a key, Demo AI shows sample replies only.'),
       card('2. Choose an AI', '⚡ Auto picks Fast or Smart among your free AIs.'),
       card('3. Three-Line Chat Menu', 'Click the three-line icon on any chat in the sidebar to Pin, Rename, Export .md, Move to project, or Delete.'),
       card('4. Compare 2 AIs', 'Toggle "⚡ Compare 2 AIs" in the header to stream two models side-by-side.'),
@@ -2079,10 +2117,10 @@ function showPage() {
 /* ==========================================================================
    11. SELECTORS, SETTINGS & EVENT WIRING
    ========================================================================== */
-const AGENTS = ['omnichat','fusionprompt','aimosaic','echosphere','nexustalk','polyverse','conversync','synthtalk','kaleidobot','unitychat'];
+const AGENTS = ['omnichat','fusionprompt','aimosaic','echosphere','nexustalk','polyverse','conversync','synthtalk'];
 const pickerValue = () => cfg.provider === 'auto' && (cfg.persona === 'team' || AGENTS.includes(cfg.persona)) ? 'agent:' + cfg.persona : cfg.provider;
 function addAgentOptions() {
-  const ready = id => cfg.agentKeys?.[id] || ['gemini','groq','openrouter'].some(p => cfg.keys[p]);
+  const ready = id => cfg.agentKeys?.[id] || ['gemini','groq','cohere','zai'].some(p => cfg.keys[p]);
   const options = ['team', ...AGENTS].map(id => new Option(PERSONAS[id].name + (ready(id) ? ' ✓' : ''), 'agent:' + id));
   // Same flat list as the free AIs, above Demo AI.
   const demo = $('provider').querySelector('option[value=demo]');
@@ -2158,7 +2196,7 @@ function openSettings() {
     const label = el('label', '', PERSONAS[id].name + ' key ');
     const input = document.createElement('input');
     input.type = 'password'; input.dataset.agent = id; input.value = cfg.agentKeys?.[id] || ''; input.autocomplete = 'off';
-    input.placeholder = ['gemini','groq','openrouter'].some(p => cfg.keys[p]) ? 'Connected with your main key' : 'Paste key';
+    input.placeholder = ['gemini','groq','cohere','zai'].some(p => cfg.keys[p]) ? 'Connected with your main key' : 'Paste key';
     label.append(input);
     return label;
   }));
@@ -2198,7 +2236,7 @@ $('save').onclick = () => {
   cfg.customPersona = $('customPersona').value.trim();
   cfg.budget = Math.max(2000, Number($('budget').value) || 100000);
   saveCfg(); $('settings').close(); fillProviderSelects(); showProvider(); render(); showPage();
-  if (unknown.length) toast('Not a Gemini, Groq or OpenRouter key: ' + unknown.map(a => PERSONAS[a].name).join(', '), 'err');
+  if (unknown.length) toast('Not a Gemini or Groq key: ' + unknown.map(a => PERSONAS[a].name).join(', '), 'err');
   else toast('Settings saved.', 'ok');
 };
 $('provider').onchange = () => {
@@ -2324,7 +2362,7 @@ $('chatList').addEventListener('scroll', closeChatMenu);
 
     current = [...chats].sort((a, b) => b.updated - a.updated)[0] || addChat();
     setSession(session && { access_token: session.access, refresh_token: session.refresh, expires_in: (session.expires - Date.now()) / 1000, user: { id: session.id, email: session.email } });
-    if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname);
+    await finishGoogle();
     render();
     showPage();
     if (cfg.provider !== 'auto' && cfg.provider !== 'demo' && !cfg.lists[cfg.provider]) loadModels(true);
