@@ -851,7 +851,7 @@ const SUPABASE_KEY = 'sb_publishable_ebSBQt4WnK1aZ2Nddp6Icg_wC0U5gEr';
 const PROVIDERS = {
   auto:       { name:'Auto',     type:'auto',   base:'', model:'fast', key:'' },
   gemini:     { name:'Gemini',      type:'gemini', base:'https://generativelanguage.googleapis.com/v1beta', model:'gemini-3.8-flash', key:'https://aistudio.google.com/apikey' },
-  groq:       { name:'Groq',        type:'openai', base:'https://api.groq.com/openai/v1', model:'', key:'https://console.groq.com/keys' },
+  groq:       { name:'Groq',        type:'openai', base:'https://api.groq.com/openai/v1', model:'openai/gpt-oss-20b', key:'https://console.groq.com/keys' },
   cohere:     { name:'Cohere',      type:'openai', base:'https://api.cohere.ai/compatibility/v1', model:'command-a-03-2025', key:'https://dashboard.cohere.com/api-keys' },
   zai:        { name:'Z.ai',        type:'openai', base:'https://api.z.ai/api/paas/v4', model:'glm-4.7-flash', key:'https://z.ai/manage-apikey/apikey-list' },
   demo:       { name:'Demo AI',  type:'demo',   base:'', model:'demo-flash', key:'' }
@@ -882,7 +882,7 @@ const DEFAULT_GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 // Models that can be used on a free tier. Providers change these, so update when needed.
 const FREE = {
   gemini: n => /^(gemini-(3\.8-flash|3\.6-flash|3\.5-flash-lite|3\.1-flash-lite)$|gemma-4)/.test(n),
-  groq: n => !/whisper|tts|guard|orpheus/i.test(n),
+  groq: n => /^(openai\/gpt-oss-(20b|120b)|qwen\/qwen3\.8-27b)$/.test(n),
   cohere: n => /^command/.test(n),
   zai: n => /^glm-[\d.]+v?-flash$/.test(n)
 };
@@ -1904,6 +1904,8 @@ async function replyTeam(chat, ctrl) {
 async function send() {
   const text = $('input').value.trim();
   if (!text || busy) return;
+  // A key typed into the chat would be saved and sent to the AI, so stop it here.
+  if (/(gsk_[A-Za-z0-9]{20,}|AIza[\w-]{20,}|AQ\.[\w-]{20,})/.test(text)) return toast('That looks like an API key. Put it in ⚙ API keys, not in the chat.', 'err');
   if (!current.messages.length) current.title = text.slice(0, 42);
   current.messages.push({ role: 'user', text });
   $('input').value = '';
